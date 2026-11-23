@@ -27,6 +27,24 @@ struct SuperFX : GSU, Thread {
   auto main() -> void;
   auto power() -> void;
 
+  // Physical offsets are captured at fetch, including cache fills and CPU cache writes.
+  // The pipeline can cross a jump or bank change before its byte is consumed.
+  struct CaptureTrace {
+    static constexpr u32 unknown = 0xffffffff;
+    u32 pipelineAddress = unknown, pipelineOrigin = unknown;
+    std::array<u32, 512> cacheOrigins{};
+    std::array<u32, 3> origins{};
+    std::array<u8, 3> bytes{};
+    unsigned count = 0;
+    u64 epoch = 0;
+    auto consume(u8 byte) -> void {
+      if(!epoch) return;
+      if(count < bytes.size()) { bytes[count] = byte; origins[count] = pipelineOrigin; }
+      ++count;
+    }
+  } captureTrace;
+  auto readMapped(n24 address, n8 data, u32* origin) -> n8;
+
   //bus.cpp
   struct CPUROM : AbstractMemory {
     auto data() -> n8* override;
@@ -100,3 +118,6 @@ private:
 };
 
 extern SuperFX superfx;
+// Nonzero only inside the selected full-window GSU companion session.
+extern u64 superFxCaptureEpoch;
+auto recordSuperFxInstruction(u32 pc, u64 cycle, u16 sfr, u8 source, u8 dest) -> void;
