@@ -34,6 +34,22 @@ auto snapshot(Node::System root) -> std::vector<u8> {
   return {state.data(), state.data() + state.size()};
 }
 auto nall::main(Arguments args) -> void {
+  // The same R15 in two GSU banks can name different ROM bytes. Cache writes lose
+  // backing even when the CPU supplies an identical value; RAM is a separate medium.
+  superfx.rom.allocate(0x20000);
+  superfx.ram.allocate(0x10000);
+  superfx.romMask = 0x1ffff; superfx.ramMask = 0xffff;
+  superfx.regs.scmr.ron = superfx.regs.scmr.ran = true;
+  superfx.rom.program(0, 0x3d); superfx.rom.program(0x8000, 0x3e);
+  u32 origin;
+  assert(superfx.readMapped(0x008000, 0, &origin) == 0x3d && origin == 0);
+  assert(superfx.readMapped(0x018000, 0, &origin) == 0x3e && origin == 0x8000);
+  assert(superfx.readMapped(0x408000, 0, &origin) == 0x3e && origin == 0x8000);
+  superfx.readMapped(0x700123, 0, &origin); assert(origin == 0x80000123);
+  superfx.captureTrace.cacheOrigins[15] = 0x1234;
+  superfx.writeCache(15, 0x3e);
+  assert(superfx.cache.valid[0] && superfx.captureTrace.cacheOrigins[15] == SuperFX::CaptureTrace::unknown);
+  superfx.rom.reset(); superfx.ram.reset();
   Host host; platform = &host;
   ppu.setAccurate(args.find("accurate"));
   option("Deterministic Entropy", "true");

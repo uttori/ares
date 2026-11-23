@@ -28,9 +28,21 @@ auto SuperFX::unload() -> void {
 auto SuperFX::main() -> void {
   if(regs.sfr.g == 0) return step(6);
 
+  const auto pc = captureTrace.pipelineAddress;
+  const auto sfr = u16(regs.sfr);
+  const auto source = u8(regs.sreg), dest = u8(regs.dreg);
+  const auto cycle = cpu.captureClock;
+  captureTrace.epoch = superFxCaptureEpoch;
+  captureTrace.count = 0;
+  captureTrace.consume(regs.pipeline);
   auto opcode = peekpipe();
   debugger.instruction();
   instruction(opcode);
+  // A context can be stopped or replaced while a read synchronizes with the S-CPU.
+  if(captureTrace.epoch && captureTrace.epoch == superFxCaptureEpoch && pc != CaptureTrace::unknown)
+    recordSuperFxInstruction(pc, cycle, sfr, source, dest);
+  captureTrace.epoch = 0;
+  if(opcode == 0) captureTrace.pipelineAddress = CaptureTrace::unknown;  // STOP seeds a synthetic NOP.
 
   if(regs.r[14].modified) {
     regs.r[14].modified = false;
@@ -57,6 +69,8 @@ auto romSizeRound(u32 romSize) -> u32 {
 
 auto SuperFX::power() -> void {
   GSU::power();
+  captureTrace = {};
+  captureTrace.cacheOrigins.fill(CaptureTrace::unknown);
 
   Thread::create(Frequency, std::bind_front(&SuperFX::main, this));
   cpu.coprocessors.push_back(this);

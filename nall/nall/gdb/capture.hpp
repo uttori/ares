@@ -85,9 +85,31 @@ public:
   static inline thread_local uint64_t sealNanoseconds{};
   // Selected by the system hook installation, never inferred from register values.
   bool famicom = false;
+  // Only the private SFC context writer selects this profile, never the S-CPU recorder.
+  bool gsuProfile = false;
+  auto gsuInstruction(uint32_t pc, uint64_t cycle, uint16_t sfr, uint8_t source, uint8_t dest,
+                      unsigned count, const uint8_t* bytes, const uint32_t* origins) -> void {
+    if(!recording || !gsuProfile) return;
+    if(count == 0 || count > 3 || !ready() || produced == UINT64_MAX || ordinal == UINT64_MAX) { fail("gsu-record-bound"); return; }
+    auto* out = append(1, 67 + count, cycle);
+    if(!out) return;
+    put(out + 16, 2, 4); put(out + 20, 2, 4);
+    put(out + 32, ++ordinal, 8); put(out + 40, pc, 8);
+    out[48] = count; put(out + 49, 16, 2);
+    std::memcpy(out + 51, bytes, count);
+    auto* state = out + 51 + count;
+    put(state, sfr, 2); state[2] = source; state[3] = dest;
+    for(unsigned i = 0; i < 3; ++i) put(state + 4 + 4*i, i < count ? origins[i] : UINT32_MAX, 4);
+  }
   static constexpr uint32_t nesRecordReserve = 91; // common + identity + three bytes + 37-byte state
-  auto architectureName() const -> const char* { return famicom ? "65xx.2a03" : "snes.65816"; }
-  auto addressSpaceName() const -> const char* { return famicom ? "nes.cpu" : "snes.cpu"; }
+  auto architectureName() const -> const char* {
+    if(gsuProfile) return "snes.superfx";
+    return famicom ? "65xx.2a03" : "snes.65816";
+  }
+  auto addressSpaceName() const -> const char* {
+    if(gsuProfile) return "snes.superfx.bus";
+    return famicom ? "nes.cpu" : "snes.cpu";
+  }
   auto clockName() const -> const char* { return famicom ? "nes.master" : "snes.master"; }
   auto beginNes(uint16_t pc, const std::array<uint8_t, 7>& registers,
                 const std::array<uint8_t, 18>& mapper, uint64_t cycle) -> void {
@@ -316,9 +338,9 @@ public:
       try { fresh.resize((budget - overheadBytes) / sizeof(Chunk)); }
       catch(...) { return "E04"; }
       auto numerator = clockNumerator, denominator = clockDenominator;
-      bool selectedFamicom = famicom;
+      bool selectedFamicom = famicom, selectedGsu = gsuProfile;
       *this = Capture{};
-      famicom = selectedFamicom;
+      famicom = selectedFamicom; gsuProfile = selectedGsu;
       profileSeals = false; sealNanoseconds = 0;
       busOnly = fields.size() == 3;
       ppuEffects = busOnly && fields[2] == "bus-ppu";
@@ -412,6 +434,7 @@ public:
   auto incomplete() const -> bool { return state == "incomplete"; }
   auto complete() const -> bool { return state == "complete"; }
   auto scopeName() const -> const char* {
+    if(gsuProfile) return "snes.superfx.instructions";
     if(famicom) return busOnly ? "nes.cpu-bus-ppu" : "nes.2a03.instructions";
     if(ppuEffects) return "snes.cpu-bus-ppu";
     if(transfers) return "snes.cpu-bus-transfers";
