@@ -13,6 +13,7 @@ auto installGdbHooks() -> void {
   server.hooks.instructionTrace = true;
   server.hooks.instructionTraceDetails = true;
   server.capture.famicom = true;
+  server.capture.cartridgeProfile = ares_capture::Capture::CartridgeProfile::None;
   server.hooks.emuReset = [] { system.power(true); };
   server.hooks.registersLittleEndian = true;
   server.hooks.targetXML = []() -> string {

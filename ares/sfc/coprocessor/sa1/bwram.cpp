@@ -27,7 +27,7 @@ auto SA1::BWRAM::readCPU(n24 address, n8 data) -> n8 {
   }
 
   if(dma) return sa1.dmaCC1Read(address);
-  return read(address, data);
+  return readLinear(address, data, &sa1.hostReadOrigin);
 }
 
 auto SA1::BWRAM::writeCPU(n24 address, n8 data) -> void {
@@ -42,15 +42,15 @@ auto SA1::BWRAM::writeCPU(n24 address, n8 data) -> void {
   return write(address, data);
 }
 
-auto SA1::BWRAM::readSA1(n24 address, n8 data) -> n8 {
+auto SA1::BWRAM::readSA1(n24 address, n8 data, u32* origin) -> n8 {
   if(sa1.io.sw46 == 0) {
     //$40-43:0000-ffff x  32 projection
     address = (sa1.io.cbm & 0x1f) * 0x2000 + (address & 0x1fff);
-    return readLinear(address, data);
+    return readLinear(address, data, origin);
   } else {
     //$60-6f:0000-ffff x 128 projection
     address = sa1.io.cbm * 0x2000 + (address & 0x1fff);
-    return readBitmap(address, data);
+    return readBitmap(address, data, origin);
   }
 }
 
@@ -66,7 +66,8 @@ auto SA1::BWRAM::writeSA1(n24 address, n8 data) -> void {
   }
 }
 
-auto SA1::BWRAM::readLinear(n24 address, n8 data) -> n8 {
+auto SA1::BWRAM::readLinear(n24 address, n8 data, u32* origin) -> n8 {
+  if(origin && size()) *origin = 0x81000000 | bus.mirror(address, size());
   return read(address, data);
 }
 
@@ -83,7 +84,13 @@ auto SA1::BWRAM::writeLinear(n24 address, n8 data) -> void {
   return write(address, data);
 }
 
-auto SA1::BWRAM::readBitmap(n20 address, n8 data) -> n8 {
+auto SA1::BWRAM::readBitmap(n20 address, n8 data, u32* origin) -> n8 {
+  // Bitmap coordinates count pixels. Keep mode and pixel lane distinct from ordinary BW-RAM byte fetches.
+  if(origin && size()) {
+    unsigned bits = sa1.io.bbf ? 2 : 1;
+    u32 backing = bus.mirror(address >> bits, size());
+    *origin = (sa1.io.bbf ? 0x83000000 : 0x82000000) | (backing << bits) | (address & ((1 << bits) - 1));
+  }
   if(sa1.io.bbf == 0) {
     //4bpp
     u32 shift = address & 1;

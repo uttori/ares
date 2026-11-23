@@ -151,6 +151,8 @@ auto System::power(bool reset) -> void {
   dsp.power(reset);
   ppu.power(reset);
   cartridge.power(reset);
+  using Profile = ares_capture::Capture::CartridgeProfile;
+  nall::GDB::server.capture.cartridgeProfile = cartridge.has.SA1 ? Profile::SA1Host : Profile::None;
   scheduler.power(cpu);
 }
 

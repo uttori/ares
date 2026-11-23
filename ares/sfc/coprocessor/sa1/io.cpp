@@ -102,6 +102,7 @@ auto SA1::writeIOCPU(n24 address, n8 data) -> void {
   case 0x2200:
     if(io.sa1_resb && !data.bit(5)) {
       //reset SA-1 CPU (PC bank and data bank set to 0x00, clear STP status)
+      nextVector = 1;
       r.pc.d = io.crv;
       r.b    = 0x00;
       r.stp  = false;

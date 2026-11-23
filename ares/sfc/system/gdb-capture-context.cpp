@@ -1,15 +1,15 @@
 // The companion owns sparse visuals, serial controller evidence, a portable
 // synchronized state, and an independent full-capture graphics stream. It never
 // changes the instruction ACT2 dictionary or presents WRAM differences as writes.
-u64 superFxCaptureEpoch = 0;
+u64 cartridgeCaptureEpoch = 0;
 namespace {
 struct CaptureContext {
   std::filesystem::path directory;
   std::ofstream inputs, milestones;
   std::ifstream replayInputs;
-  ares_capture::Capture gsu;
-  ares_capture::FileCapture gsuFile;
-  u64 nextGsuEpoch = 0;
+  ares_capture::Capture processor;
+  ares_capture::FileCapture processorFile;
+  u64 nextProcessorEpoch = 0;
   ares_capture::Capture graphics;
   ares_capture::FileCapture graphicsFile;
   std::string session, identity, startPosition, endPosition;
@@ -65,10 +65,10 @@ struct CaptureContext {
     ++pictures;
   }
   auto service() -> void {
-    gsuFile.service(gsu);
+    processorFile.service(processor);
     graphicsFile.service(graphics);
-    if(recording && (gsu.incomplete() || graphics.incomplete() || nall::GDB::server.capture.incomplete())) {
-      superFxCaptureEpoch = 0;
+    if(recording && (processor.incomplete() || graphics.incomplete() || nall::GDB::server.capture.incomplete())) {
+      cartridgeCaptureEpoch = 0;
       recording = false;
       nall::GDB::server.capture.fail("context-incomplete");
       inputs.close(); milestones.close();
@@ -121,11 +121,11 @@ struct CaptureContext {
     return value;
   }
   auto abort() -> void {
-    superFxCaptureEpoch = 0;
+    cartridgeCaptureEpoch = 0;
     // Private writers have no external release handle. Join their cancelled I/O before rearming.
-    if(gsuFile.owns()) {
-      gsuFile.command(gsu, "abort:" + gsu.sessionId(), true);
-      gsuFile = {};
+    if(processorFile.owns()) {
+      processorFile.command(processor, "abort:" + processor.sessionId(), true);
+      processorFile = {};
     }
     nall::GDB::server.capture.graphics = nullptr;
     if(graphicsFile.owns()) {
@@ -167,10 +167,10 @@ auto captureContextCommand(const string& request) -> string {
   try {
     if(fields.size() == 1 && fields[0] == "abort") { context.abort(); state = "aborted"; }
     else if(fields.size() == 5 && (fields[0] == "prepare" || fields[0] == "replay" || fields[0] == "restore")) {
-      if(capture.active() || capture.pendingInstruction() || context.recording || context.replaying || context.graphicsFile.owns() || context.gsuFile.owns()) return "E09";
+      if(capture.active() || capture.pendingInstruction() || context.recording || context.replaying || context.graphicsFile.owns() || context.processorFile.owns()) return "E09";
       context.abort();
       context.graphics = {};
-      context.gsu = {};
+      context.processor = {};
       for(auto* port : {&controllerPort1, &controllerPort2}) {
         if(port->device && port->device->node->name() != "Gamepad" && port->device->node->name() != "Rumble Gamepad") return "E11";
       }
@@ -238,14 +238,16 @@ auto captureContextCommand(const string& request) -> string {
           ":" + contextHex(identity[1].data()) + ":" + contextHex(identity[2].data()), true);
         if(response.empty() || response[0] != '{') throw std::runtime_error("context-graphics");
         capture.graphics = &context.graphics;
-        if(cartridge.has.SuperFX) {
-          context.gsu.gsuProfile = true;
-          context.gsu.clockRate(clocks.first, clocks.second);
-          auto started = context.gsuFile.command(context.gsu,
-            "start:8388608:instructions:" + contextHex(context.path("superfx.act2")) + ":" + std::string(identity[0].data()) +
+        if(cartridge.has.SuperFX || cartridge.has.SA1) {
+          using Profile = ares_capture::Capture::CartridgeProfile;
+          context.processor.cartridgeProfile = cartridge.has.SA1 ? Profile::SA1 : Profile::SuperFX;
+          const char* archive = cartridge.has.SA1 ? "sa1.act2" : "superfx.act2";
+          context.processor.clockRate(clocks.first, clocks.second);
+          auto started = context.processorFile.command(context.processor,
+            "start:8388608:instructions:" + contextHex(context.path(archive)) + ":" + std::string(identity[0].data()) +
             ":" + contextHex(identity[1].data()) + ":" + contextHex(identity[2].data()), true);
-          if(started.empty() || started[0] != '{') throw std::runtime_error("context-superfx");
-          superFxCaptureEpoch = ++context.nextGsuEpoch;
+          if(started.empty() || started[0] != '{') throw std::runtime_error("context-processor");
+          cartridgeCaptureEpoch = ++context.nextProcessorEpoch;
         }
       }
       context.recording = true; context.prepared = false;
@@ -257,8 +259,8 @@ auto captureContextCommand(const string& request) -> string {
     } else if(fields.size() == 2 && fields[0] == "stop") {
       if((!context.recording && !context.stopping) || fields[1] != context.session.c_str()) return "E09";
       if(context.recording) {
-        superFxCaptureEpoch = 0;
-        if(context.gsu.active()) context.gsuFile.command(context.gsu, "stop:" + context.gsu.sessionId(), true);
+        cartridgeCaptureEpoch = 0;
+        if(context.processor.active()) context.processorFile.command(context.processor, "stop:" + context.processor.sessionId(), true);
         context.endClock = cpu.captureClock;
         context.endPosition = context.position();
         context.wram("wram-end.bin"); context.screenshot("656e64");
@@ -269,17 +271,18 @@ auto captureContextCommand(const string& request) -> string {
         context.recording = false; context.stopping = true;
       }
       context.service();
-      if(context.gsu.incomplete()) throw std::runtime_error("context-superfx-incomplete");
+      if(context.processor.incomplete()) throw std::runtime_error("context-processor-incomplete");
       if(context.graphics.incomplete()) throw std::runtime_error("context-graphics-incomplete");
-      if(context.graphicsFile.owns() || context.gsuFile.owns()) return "draining";
-      std::string gsuBoundary;
-      if(!context.gsu.sessionId().empty()) {
-        gsuBoundary = ",\"superfxSession\":\"" + context.gsu.sessionId() +
-          "\",\"superfxEventThrough\":\"" + std::to_string(context.gsu.eventCount()) + "\"";
+      if(context.graphicsFile.owns() || context.processorFile.owns()) return "draining";
+      std::string processorBoundary;
+      if(!context.processor.sessionId().empty()) {
+        std::string chip = context.processor.cartridgeProfile == ares_capture::Capture::CartridgeProfile::SA1 ? "sa1" : "superfx";
+        processorBoundary = ",\"" + chip + "Session\":\"" + context.processor.sessionId() +
+          "\",\"" + chip + "EventThrough\":\"" + std::to_string(context.processor.eventCount()) + "\"";
       }
       context.writeText("boundaries.json", "{\"session\":\"" + context.session + "\",\"start\":" + context.startPosition +
         ",\"end\":" + context.endPosition + ",\"graphicsSession\":\"" + context.graphics.sessionId() + "\"" +
-        gsuBoundary + ",\"graphicsWindowFrames\":null}\n");
+        processorBoundary + ",\"graphicsWindowFrames\":null}\n");
       capture.graphics = nullptr;
       ppu.screen()->setCaptureMarker({});
       context.stopping = false;
@@ -297,14 +300,27 @@ auto captureContextCommand(const string& request) -> string {
 
 // Wait only for disk ownership while the machine is stationary. Advancing CPU clocks
 // here would change the program being observed.
-auto recordSuperFxInstruction(u32 pc, u64 cycle, u16 sfr, u8 source, u8 dest) -> void {
+static auto readyCartridgeCapture() -> ares_capture::Capture& {
   auto& context = captureContext;
-  while(context.gsu.active() && !context.gsu.ready()) {
-    context.gsuFile.service(context.gsu);
+  while(context.processor.active() && !context.processor.ready()) {
+    context.processorFile.service(context.processor);
     std::this_thread::yield();
   }
+  return context.processor;
+}
+
+auto recordSuperFxInstruction(u32 pc, u64 cycle, u16 sfr, u8 source, u8 dest) -> void {
   const auto& trace = superfx.captureTrace;
-  context.gsu.gsuInstruction(pc, cycle, sfr, source, dest, trace.count, trace.bytes.data(), trace.origins.data());
+  readyCartridgeCapture().gsuInstruction(pc, cycle, sfr, source, dest, trace.count, trace.bytes.data(), trace.origins.data());
+}
+
+auto recordSa1Instruction(const SA1::Trace& trace) -> void {
+  auto& capture = readyCartridgeCapture();
+  if(!trace.count || trace.count > trace.bytes.size()) { capture.fail("sa1-fetch-bound"); return; }
+  capture.begin(trace.pc, trace.registers, trace.cycle);
+  capture.mapping = trace.mapping;
+  for(unsigned i = 0; i < trace.count; ++i) capture.fetchMapped(trace.bytes[i], trace.origins[i]);
+  capture.end();
 }
 
 auto captureControllerInput(u8 port, u8 value) -> u8 { return captureContext.input(port, value); }

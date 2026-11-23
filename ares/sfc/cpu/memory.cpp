@@ -46,7 +46,9 @@ auto CPU::read(n24 address) -> n8 {
   r.mar = address;
   step(status.clockCount - 4);
   captureBusReady();
+  if(cartridge.has.SA1) sa1.hostReadOrigin = UINT32_MAX;
   auto data = bus.read(address, r.mdr);
+  if(cartridge.has.SA1) fetchOrigin = sa1.hostReadOrigin;
   captureBus(address, data, false);
   step(4);
   aluEdge();
@@ -88,5 +90,6 @@ auto CPU::readDisassembler(n24 address) -> n8 {
 
 auto CPU::instructionFetch(n24 address, n8 value) -> void {
   nall::GDB::server.traceFetch(address, value);
-  nall::GDB::server.capture.fetch(value);
+  if(cartridge.has.SA1) nall::GDB::server.capture.fetchMapped(value, fetchOrigin);
+  else nall::GDB::server.capture.fetch(value);
 }

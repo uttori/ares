@@ -50,6 +50,31 @@ auto nall::main(Arguments args) -> void {
   superfx.writeCache(15, 0x3e);
   assert(superfx.cache.valid[0] && superfx.captureTrace.cacheOrigins[15] == SuperFX::CaptureTrace::unknown);
   superfx.rom.reset(); superfx.ram.reset();
+  // Both processors see the same physical windows. A bank write rebinds the same PC,
+  // while the low-bank alias is fixed until the remap-enable bit is set.
+  sa1.rom.allocate(0x200000);
+  sa1.rom.program(0x8000, 0x11); sa1.rom.program(0x108000, 0x22);
+  for(unsigned bank : {0, 1}) {
+    sa1.io.cb = bank;
+    auto expected = bank ? 0x108000 : 0x8000;
+    auto value = sa1.rom.readCPU(0xc08000);
+    assert(sa1.hostReadOrigin == expected && value == (bank ? 0x22 : 0x11));
+    assert(sa1.rom.readSA1(0xc08000, 0, &origin) == value && origin == expected);
+    sa1.io.cbmode = 0;
+    assert(sa1.rom.readSA1(0x018000, 0, &origin) == 0x11 && origin == 0x8000);
+    sa1.io.cbmode = 1;
+    assert(sa1.rom.readSA1(0x018000, 0, &origin) == value && origin == expected);
+  }
+  sa1.io.cpu_nvsw = 1; sa1.io.snv = 0x1234;
+  assert(sa1.rom.readSA1(0x00ffea, 0, &origin) == 0x34 && origin == UINT32_MAX);
+  sa1.bwram.allocate(0x8000);
+  sa1.io.cbm = 1;
+  sa1.bwram.readSA1(0x6003, 0, &origin); assert(origin == 0x81002003);
+  sa1.io.sw46 = 1;
+  sa1.bwram.readSA1(0x6003, 0, &origin); assert(origin == 0x82002003);
+  sa1.io.bbf = 1;
+  sa1.bwram.readSA1(0x6003, 0, &origin); assert(origin == 0x83002003);
+  sa1.rom.reset(); sa1.bwram.reset();
   Host host; platform = &host;
   ppu.setAccurate(args.find("accurate"));
   option("Deterministic Entropy", "true");
