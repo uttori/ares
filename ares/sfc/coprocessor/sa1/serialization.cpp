@@ -1,4 +1,6 @@
 auto SA1::serialize(serializer& s) -> void {
+  // Older states have no trace continuation or provenance for a pending vector.
+  if(s.reading()) { trace = {}; nextVector = pendingVector = 0; }
   WDC65816::serialize(s);
   Thread::serialize(s);
 

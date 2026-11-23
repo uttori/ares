@@ -17,6 +17,7 @@ inline auto SA1::IRAM::write(n24 address, n8 data) -> void {
 
 auto SA1::IRAM::readCPU(n24 address, n8 data) -> n8 {
   cpu.synchronize(sa1);
+  if(size()) sa1.hostReadOrigin = 0x80000000 | bus.mirror(address, size());
   return read(address, data);
 }
 

@@ -1,4 +1,5 @@
 inline auto SA1::idle() -> void {
+  if(r.wai || r.stp) finishTrace();
   step();
 }
 
@@ -20,6 +21,8 @@ inline auto SA1::idleBranch() -> void {
 
 auto SA1::read(n24 address) -> n8 {
   r.mar = address;
+  trace.readOrigin = UINT32_MAX;
+  u32* origin = trace.epoch ? &trace.readOrigin : nullptr;
   n8 data = r.mdr;
 
   if((address & 0x40fe00) == 0x002200  //00-3f,80-bf:2200-23ff
@@ -33,7 +36,7 @@ auto SA1::read(n24 address) -> n8 {
   ) {
     step();
     if(rom.conflict()) step();
-    return r.mdr = rom.readSA1(address, data);
+    return r.mdr = rom.readSA1(address, data, origin);
   }
 
   if((address & 0x40e000) == 0x006000  //00-3f,80-bf:6000-7fff
@@ -44,9 +47,9 @@ auto SA1::read(n24 address) -> n8 {
     step();
     if(bwram.conflict()) step();
     if(bwram.conflict()) step();
-    if(address.bit(22) && address.bit(21)) return r.mdr = bwram.readBitmap(address, data);
-    if(address.bit(22)) return r.mdr = bwram.readLinear(address, data);
-    return r.mdr = bwram.readSA1(address, data);
+    if(address.bit(22) && address.bit(21)) return r.mdr = bwram.readBitmap(address, data, origin);
+    if(address.bit(22)) return r.mdr = bwram.readLinear(address, data, origin);
+    return r.mdr = bwram.readSA1(address, data, origin);
   }
 
   if((address & 0x40f800) == 0x000000  //00-3f,80-bf:0000-07ff
@@ -55,6 +58,7 @@ auto SA1::read(n24 address) -> n8 {
     step();
     if(iram.conflict()) step();
     if(iram.conflict()) step();
+    if(origin && iram.size()) *origin = 0x80000000 | bus.mirror(address, iram.size());
     return r.mdr = iram.readSA1(address, data);
   }
 

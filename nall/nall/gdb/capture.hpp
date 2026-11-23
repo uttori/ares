@@ -85,11 +85,22 @@ public:
   static inline thread_local uint64_t sealNanoseconds{};
   // Selected by the system hook installation, never inferred from register values.
   bool famicom = false;
-  // Only the private SFC context writer selects this profile, never the S-CPU recorder.
-  bool gsuProfile = false;
+  // The board selects the host wire layout. Its companion owns an independent processor session.
+  enum class CartridgeProfile { None, SuperFX, SA1, SA1Host };
+  CartridgeProfile cartridgeProfile = CartridgeProfile::None;
+  auto mapped65816() const -> bool {
+    return cartridgeProfile == CartridgeProfile::SA1 || cartridgeProfile == CartridgeProfile::SA1Host;
+  }
+  // Four per-fetch origins and seven bank/vector bytes extend the 16-byte CPU register snapshot.
+  static constexpr uint32_t mappedReserve = recordReserve + 23;
+  std::array<uint8_t, 7> mapping{};
+  auto fetchMapped(uint8_t byte, uint32_t origin) -> void {
+    if(pending && !busOnly && fetchedCount < fetched.size()) origins[fetchedCount] = origin;
+    fetch(byte);
+  }
   auto gsuInstruction(uint32_t pc, uint64_t cycle, uint16_t sfr, uint8_t source, uint8_t dest,
                       unsigned count, const uint8_t* bytes, const uint32_t* origins) -> void {
-    if(!recording || !gsuProfile) return;
+    if(!recording || cartridgeProfile != CartridgeProfile::SuperFX) return;
     if(count == 0 || count > 3 || !ready() || produced == UINT64_MAX || ordinal == UINT64_MAX) { fail("gsu-record-bound"); return; }
     auto* out = append(1, 67 + count, cycle);
     if(!out) return;
@@ -103,11 +114,13 @@ public:
   }
   static constexpr uint32_t nesRecordReserve = 91; // common + identity + three bytes + 37-byte state
   auto architectureName() const -> const char* {
-    if(gsuProfile) return "snes.superfx";
+    if(cartridgeProfile == CartridgeProfile::SA1) return "snes.sa1";
+    if(cartridgeProfile == CartridgeProfile::SuperFX) return "snes.superfx";
     return famicom ? "65xx.2a03" : "snes.65816";
   }
   auto addressSpaceName() const -> const char* {
-    if(gsuProfile) return "snes.superfx.bus";
+    if(cartridgeProfile == CartridgeProfile::SA1) return "snes.sa1.bus";
+    if(cartridgeProfile == CartridgeProfile::SuperFX) return "snes.superfx.bus";
     return famicom ? "nes.cpu" : "snes.cpu";
   }
   auto clockName() const -> const char* { return famicom ? "nes.master" : "snes.master"; }
@@ -220,6 +233,7 @@ public:
     if(busOnly) return;
     if(!fetchedCount) { fail("missing-fetched-bytes"); return; }
     uint32_t stateBytes = famicom ? 37 : 16;
+    if(mapped65816()) stateBytes = 39;
     uint32_t length = 51 + stateBytes + fetchedCount;
     auto* out = append(1, length, pendingCycle);
     if(!out) return;
@@ -230,9 +244,16 @@ public:
     if(famicom) {
       std::memcpy(regs, pendingNes.data(), pendingNes.size());
     } else {
-    for(unsigned i = 0; i < 5; ++i) put(regs + i * 2, pendingState[i], 2);
-    regs[10] = pendingState[5]; regs[11] = pendingState[6];
-    put(regs + 12, pendingState[7], 2); regs[14] = pendingState[8]; regs[15] = pendingState[9];
+      for(unsigned i = 0; i < 5; ++i) put(regs + i * 2, pendingState[i], 2);
+      regs[10] = pendingState[5]; regs[11] = pendingState[6];
+      put(regs + 12, pendingState[7], 2); regs[14] = pendingState[8]; regs[15] = pendingState[9];
+      if(mapped65816()) {
+        // Host records keep architecture zero and select the extended state with record version two.
+        if(cartridgeProfile == CartridgeProfile::SA1Host) put(out + 2, 2, 2);
+        else { put(out + 16, 3, 4); put(out + 20, 3, 4); }
+        for(unsigned i = 0; i < 4; ++i) put(regs + 16 + 4*i, i < fetchedCount ? origins[i] : UINT32_MAX, 4);
+        std::memcpy(regs + 32, mapping.data(), mapping.size());
+      }
     }
     auto& tail = queue[(head + size - 1) % queue.size()];
     if(!recording) { seal(tail); state = "draining"; }
@@ -316,7 +337,7 @@ public:
     if(famicom && fields[0] == "ppu-capabilities" && fields.size() == 1)
       return "{\"version\":2,\"scope\":\"nes.cpu-bus-ppu\",\"mode\":\"lossless\",\"ownership\":\"durable-prefix\",\"maxChunkBytes\":262144,\"requiredReserveBytes\":128,\"overheadBytes\":4194304,\"resumeSession\":false}";
     if(fields[0] == "capabilities" && fields.size() == 1)
-      return "{\"version\":2,\"scope\":\"" + std::string(famicom ? "nes.2a03.instructions" : "snes.65816.instructions") + "\",\"mode\":\"lossless\",\"ownership\":\"durable-prefix\",\"maxChunkBytes\":262144,\"requiredReserveBytes\":" + std::to_string(famicom ? nesRecordReserve : recordReserve) + ",\"overheadBytes\":4194304,\"resumeSession\":false}";
+      return "{\"version\":2,\"scope\":\"" + std::string(famicom ? "nes.2a03.instructions" : "snes.65816.instructions") + "\",\"mode\":\"lossless\",\"ownership\":\"durable-prefix\",\"maxChunkBytes\":262144,\"requiredReserveBytes\":" + std::to_string(instructionReserve()) + ",\"overheadBytes\":4194304,\"resumeSession\":false}";
     if(fields[0] == "bus-capabilities" && fields.size() == 1)
       return "{\"version\":2,\"scope\":\"snes.cpu-bus\",\"mode\":\"lossless\",\"ownership\":\"durable-prefix\",\"maxChunkBytes\":262144,\"requiredReserveBytes\":64,\"overheadBytes\":4194304,\"resumeSession\":false}";
     if(fields[0] == "transfer-capabilities" && fields.size() == 1)
@@ -338,9 +359,10 @@ public:
       try { fresh.resize((budget - overheadBytes) / sizeof(Chunk)); }
       catch(...) { return "E04"; }
       auto numerator = clockNumerator, denominator = clockDenominator;
-      bool selectedFamicom = famicom, selectedGsu = gsuProfile;
+      bool selectedFamicom = famicom;
+      auto selectedCartridge = cartridgeProfile;
       *this = Capture{};
-      famicom = selectedFamicom; gsuProfile = selectedGsu;
+      famicom = selectedFamicom; cartridgeProfile = selectedCartridge;
       profileSeals = false; sealNanoseconds = 0;
       busOnly = fields.size() == 3;
       ppuEffects = busOnly && fields[2] == "bus-ppu";
@@ -434,7 +456,8 @@ public:
   auto incomplete() const -> bool { return state == "incomplete"; }
   auto complete() const -> bool { return state == "complete"; }
   auto scopeName() const -> const char* {
-    if(gsuProfile) return "snes.superfx.instructions";
+    if(cartridgeProfile == CartridgeProfile::SA1) return "snes.sa1.instructions";
+    if(cartridgeProfile == CartridgeProfile::SuperFX) return "snes.superfx.instructions";
     if(famicom) return busOnly ? "nes.cpu-bus-ppu" : "nes.2a03.instructions";
     if(ppuEffects) return "snes.cpu-bus-ppu";
     if(transfers) return "snes.cpu-bus-transfers";
@@ -474,6 +497,7 @@ private:
   } ppu;
   uint64_t ordinal{};
   uint64_t pendingPC{}, pendingCycle{};
+  std::array<uint32_t, 4> origins{};
   std::array<uint16_t, 10> pendingState{};
   std::array<uint8_t, 4> fetched{};
   uint8_t fetchedCount{};
@@ -483,6 +507,10 @@ private:
     if(ppuEffects) return ppuRecordBytes;
     if(transfers) return transferRecordBytes;
     if(busOnly) return busRecordBytes;
+    return instructionReserve();
+  }
+  auto instructionReserve() const -> uint32_t {
+    if(mapped65816()) return mappedReserve;
     return famicom ? nesRecordReserve : recordReserve;
   }
 

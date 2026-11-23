@@ -32,14 +32,14 @@ auto SuperFX::main() -> void {
   const auto sfr = u16(regs.sfr);
   const auto source = u8(regs.sreg), dest = u8(regs.dreg);
   const auto cycle = cpu.captureClock;
-  captureTrace.epoch = superFxCaptureEpoch;
+  captureTrace.epoch = cartridgeCaptureEpoch;
   captureTrace.count = 0;
   captureTrace.consume(regs.pipeline);
   auto opcode = peekpipe();
   debugger.instruction();
   instruction(opcode);
   // A context can be stopped or replaced while a read synchronizes with the S-CPU.
-  if(captureTrace.epoch && captureTrace.epoch == superFxCaptureEpoch && pc != CaptureTrace::unknown)
+  if(captureTrace.epoch && captureTrace.epoch == cartridgeCaptureEpoch && pc != CaptureTrace::unknown)
     recordSuperFxInstruction(pc, cycle, sfr, source, dest);
   captureTrace.epoch = 0;
   if(opcode == 0) captureTrace.pipelineAddress = CaptureTrace::unknown;  // STOP seeds a synthetic NOP.

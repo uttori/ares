@@ -16,6 +16,11 @@ inline auto SA1::ROM::write(n24 address, n8 data) -> void {
 //00-3f,80-bf:8000-ffff mask=0x408000 => 00-3f:0000-ffff
 //c0-ff:0000-ffff => untranslated
 auto SA1::ROM::readCPU(n24 address, n8 data) -> n8 {
+  return readMapped(address, data, &sa1.hostReadOrigin);
+}
+
+auto SA1::ROM::readMapped(n24 address, n8 data, u32* origin) -> n8 {
+  if(origin) *origin = UINT32_MAX;
   //reset vector overrides
   if((address & 0xffffe0) == 0x007fe0) {  //00:ffe0-ffef
     if(address == 0x7fea && sa1.io.cpu_nvsw) return sa1.io.snv >> 0;
@@ -24,9 +29,12 @@ auto SA1::ROM::readCPU(n24 address, n8 data) -> n8 {
     if(address == 0x7fef && sa1.io.cpu_ivsw) return sa1.io.siv >> 8;
   }
 
-  static auto read = [](n24 address) {
+  auto read = [origin](n24 address) {
     if((address & 0x400000) && bsmemory.size()) return bsmemory.read(address, 0x00);
-    return sa1.rom.read(address);
+    // Use the same final mirrored offset for the byte and its provenance.
+    address = bus.mirror(address, sa1.rom.size());
+    if(origin) *origin = address;
+    return sa1.rom.ReadableMemory::read(address);
   };
 
   bool lo = address < 0x400000;  //*bmode==0 only applies to 00-3f,80-bf:8000-ffff
@@ -58,11 +66,11 @@ auto SA1::ROM::readCPU(n24 address, n8 data) -> n8 {
 auto SA1::ROM::writeCPU(n24 address, n8 data) -> void {
 }
 
-auto SA1::ROM::readSA1(n24 address, n8 data) -> n8 {
+auto SA1::ROM::readSA1(n24 address, n8 data, u32* origin) -> n8 {
   if((address & 0x408000) == 0x008000) {
     address = (address & 0x800000) >> 2 | (address & 0x3f0000) >> 1 | address & 0x007fff;
   }
-  return readCPU(address, data);
+  return readMapped(address, data, origin);
 }
 
 auto SA1::ROM::writeSA1(n24 address, n8 data) -> void {

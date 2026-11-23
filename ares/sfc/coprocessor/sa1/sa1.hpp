@@ -21,6 +21,21 @@ struct SA1 : WDC65816, Thread {
     } tracer;
   } debugger;
 
+  // Kept across coroutine yields. The host can stop and rearm a capture during a single read.
+  struct Trace {
+    u64 epoch = 0, cycle = 0;
+    u32 pc = 0, readOrigin = UINT32_MAX, count = 0;
+    std::array<u16, 10> registers{};
+    std::array<u8, 7> mapping{};
+    std::array<u8, 4> bytes{};
+    std::array<u32, 4> origins{};
+  } trace;
+  u8 nextVector = 0, pendingVector = 0;
+  u32 hostReadOrigin = UINT32_MAX;
+  auto captureMapping(u8 entry, bool host) const -> std::array<u8, 7>;
+  auto instructionFetch(n24 address, n8 value) -> void override;
+  auto finishTrace() -> void;
+
   //sa1.cpp
   auto load(Node::Object) -> void;
   auto unload() -> void;
@@ -76,9 +91,10 @@ struct SA1 : WDC65816, Thread {
     auto write(n24 address, n8 data) -> void override;
 
     auto readCPU(n24 address, n8 data = 0) -> n8;
+    auto readMapped(n24 address, n8 data, u32* origin) -> n8;
     auto writeCPU(n24 address, n8 data) -> void;
 
-    auto readSA1(n24 address, n8 data = 0) -> n8;
+    auto readSA1(n24 address, n8 data = 0, u32* origin = nullptr) -> n8;
     auto writeSA1(n24 address, n8 data) -> void;
   } rom;
 
@@ -92,13 +108,13 @@ struct SA1 : WDC65816, Thread {
     auto readCPU(n24 address, n8 data = 0) -> n8;
     auto writeCPU(n24 address, n8 data) -> void;
 
-    auto readSA1(n24 address, n8 data = 0) -> n8;
+    auto readSA1(n24 address, n8 data = 0, u32* origin = nullptr) -> n8;
     auto writeSA1(n24 address, n8 data) -> void;
 
-    auto readLinear(n24 address, n8 data = 0) -> n8;
+    auto readLinear(n24 address, n8 data = 0, u32* origin = nullptr) -> n8;
     auto writeLinear(n24 address, n8 data) -> void;
 
-    auto readBitmap(n20 address, n8 data = 0) -> n8;
+    auto readBitmap(n20 address, n8 data = 0, u32* origin = nullptr) -> n8;
     auto writeBitmap(n20 address, n8 data) -> void;
 
     bool dma;
@@ -300,3 +316,6 @@ private:
 };
 
 extern SA1 sa1;
+
+extern u64 cartridgeCaptureEpoch;
+auto recordSa1Instruction(const SA1::Trace& trace) -> void;

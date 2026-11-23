@@ -119,5 +119,5 @@ private:
 
 extern SuperFX superfx;
 // Nonzero only inside the selected full-window GSU companion session.
-extern u64 superFxCaptureEpoch;
+extern u64 cartridgeCaptureEpoch;
 auto recordSuperFxInstruction(u32 pc, u64 cycle, u16 sfr, u8 source, u8 dest) -> void;

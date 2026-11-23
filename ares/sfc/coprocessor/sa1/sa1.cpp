@@ -52,12 +52,42 @@ auto SA1::main() -> void {
   if(status.interruptPending) {
     status.interruptPending = false;
     debugger.interrupt("IRQ");
+    nextVector = pendingVector;
     interrupt();
     return;
   }
 
+  trace.epoch = cartridgeCaptureEpoch;
+  if(trace.epoch) {
+    trace.pc = r.pc.d;
+    trace.cycle = cpu.captureClock;
+    trace.count = 0;
+    trace.registers = {u16(r.a.w), u16(r.x.w), u16(r.y.w), u16(r.s.w), u16(r.d.w), u16(r.b), u16(r.pc.b), u16(r.pc.w), u16(r.p), u16(r.e)};
+    trace.mapping = captureMapping(nextVector, false);
+  }
+  nextVector = 0;
   debugger.instruction();
   instruction();
+  finishTrace();
+}
+
+auto SA1::captureMapping(u8 entry, bool host) const -> std::array<u8, 7> {
+  return {u8(io.cbmode << 7 | io.cb), u8(io.dbmode << 7 | io.db), u8(io.ebmode << 7 | io.eb), u8(io.fbmode << 7 | io.fb),
+    host ? u8(io.sbm) : u8(io.sw46 << 7 | io.cbm), u8(io.bbf), entry};
+}
+
+auto SA1::instructionFetch(n24 address, n8 value) -> void {
+  if(!trace.epoch) return;
+  if(trace.count < trace.bytes.size()) {
+    trace.bytes[trace.count] = value;
+    trace.origins[trace.count] = trace.readOrigin;
+  }
+  ++trace.count;
+}
+
+auto SA1::finishTrace() -> void {
+  if(trace.epoch && trace.epoch == cartridgeCaptureEpoch) recordSa1Instruction(trace);
+  trace.epoch = 0;
 }
 
 auto SA1::step() -> void {
@@ -96,6 +126,7 @@ auto SA1::step() -> void {
 inline auto SA1::lastCycle() -> void {
   if(io.sa1_nmi && !io.sa1_nmicl) {
     status.interruptPending = true;
+    pendingVector = 2;
     r.vector = io.cnv;
     io.sa1_nmifl = true;
     io.sa1_nmicl = 1;
@@ -103,16 +134,19 @@ inline auto SA1::lastCycle() -> void {
   } else if(!r.p.i) {
     if(io.timer_irqen && !io.timer_irqcl) {
       status.interruptPending = true;
+      pendingVector = 3;
       r.vector = io.civ;
       io.timer_irqfl = true;
       r.wai = false;
     } else if(io.dma_irqen && !io.dma_irqcl) {
       status.interruptPending = true;
+      pendingVector = 3;
       r.vector = io.civ;
       io.dma_irqfl = true;
       r.wai = false;
     } else if(io.sa1_irq && !io.sa1_irqcl) {
       status.interruptPending = true;
+      pendingVector = 3;
       r.vector = io.civ;
       io.sa1_irqfl = true;
       r.wai = false;
@@ -130,6 +164,8 @@ inline auto SA1::triggerIRQ() -> void {
 }
 
 auto SA1::power() -> void {
+  trace = {};
+  nextVector = pendingVector = 0;
   WDC65816::power();
 
   Thread::create(system.cpuFrequency(), std::bind_front(&SA1::main, this));

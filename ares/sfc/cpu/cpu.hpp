@@ -51,6 +51,7 @@ struct CPU : WDC65816, Thread, PPUcounter {
   auto captureBus(n24 address, n8 data, bool write, u8 phase = 0, u8 channel = 0xff) -> void;
   auto idle() -> void override;
   auto read(n24 address) -> n8 override;
+  u32 fetchOrigin = UINT32_MAX;  // Latched before the final four read clocks can reschedule the SA-1.
   auto instructionFetch(n24 address, n8 value) -> void override;
   auto write(n24 address, n8 data) -> void override;
   auto wait(n24 address) const -> u32;
