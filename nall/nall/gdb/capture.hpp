@@ -86,7 +86,7 @@ public:
   // Selected by the system hook installation, never inferred from register values.
   bool famicom = false;
   // The board selects the host wire layout. Its companion owns an independent processor session.
-  enum class CartridgeProfile { None, SuperFX, SA1, SA1Host, SPC700 };
+  enum class CartridgeProfile { None, SuperFX, SA1, SA1Host, SPC700, Cx4 };
   CartridgeProfile cartridgeProfile = CartridgeProfile::None;
   auto mapped65816() const -> bool {
     return cartridgeProfile == CartridgeProfile::SA1 || cartridgeProfile == CartridgeProfile::SA1Host;
@@ -112,6 +112,24 @@ public:
     put(state, sfr, 2); state[2] = source; state[3] = dest;
     for(unsigned i = 0; i < 3; ++i) put(state + 4 + 4*i, i < count ? origins[i] : UINT32_MAX, 4);
   }
+  // Fixed little-endian HG51B word plus dispatch state and one fill generation/origin per byte.
+  static constexpr uint32_t cx4Reserve = 51 + 2 + 23;
+  auto cx4Instruction(uint32_t pc, uint64_t cycle, uint16_t opcode, uint8_t page, uint32_t fillBase,
+      uint16_t p, uint8_t flags, const uint32_t* origins, const uint32_t* generations) -> void {
+    if(!recording || cartridgeProfile != CartridgeProfile::Cx4) return;
+    if(!ready() || produced == UINT64_MAX || ordinal == UINT64_MAX) { fail("cx4-record-bound"); return; }
+    auto* out = append(1, cx4Reserve, cycle);
+    if(!out) return;
+    put(out + 16, 5, 4); put(out + 20, 5, 4);
+    put(out + 32, ++ordinal, 8); put(out + 40, pc, 8);
+    out[48] = 2; put(out + 49, 23, 2); put(out + 51, opcode, 2);
+    auto* state = out + 53;
+    state[0] = page; put(state + 1, fillBase, 3); put(state + 4, p, 2); state[6] = flags;
+    for(unsigned i = 0; i < 2; ++i) {
+      put(state + 7 + i * 4, origins[i], 4);
+      put(state + 15 + i * 4, generations[i], 4);
+    }
+  }
   // SPC700: six dispatch registers/flags and three (origin, ARAM write generation) pairs.
   static constexpr uint32_t spcReserve = 51 + 3 + 30;
   auto spcInstruction(uint16_t pc, uint64_t cycle, const uint8_t* state, unsigned count,
@@ -133,12 +151,14 @@ public:
   }
   static constexpr uint32_t nesRecordReserve = 91; // common + identity + three bytes + 37-byte state
   auto architectureName() const -> const char* {
+    if(cartridgeProfile == CartridgeProfile::Cx4) return "snes.cx4";
     if(cartridgeProfile == CartridgeProfile::SPC700) return "snes.spc700";
     if(cartridgeProfile == CartridgeProfile::SA1) return "snes.sa1";
     if(cartridgeProfile == CartridgeProfile::SuperFX) return "snes.superfx";
     return famicom ? "65xx.2a03" : "snes.65816";
   }
   auto addressSpaceName() const -> const char* {
+    if(cartridgeProfile == CartridgeProfile::Cx4) return "snes.cx4.program";
     if(cartridgeProfile == CartridgeProfile::SPC700) return "snes.spc700.aram";
     if(cartridgeProfile == CartridgeProfile::SA1) return "snes.sa1.bus";
     if(cartridgeProfile == CartridgeProfile::SuperFX) return "snes.superfx.bus";
@@ -477,6 +497,7 @@ public:
   auto incomplete() const -> bool { return state == "incomplete"; }
   auto complete() const -> bool { return state == "complete"; }
   auto scopeName() const -> const char* {
+    if(cartridgeProfile == CartridgeProfile::Cx4) return "snes.cx4.instructions";
     if(cartridgeProfile == CartridgeProfile::SPC700) return "snes.spc700.instructions";
     if(cartridgeProfile == CartridgeProfile::SA1) return "snes.sa1.instructions";
     if(cartridgeProfile == CartridgeProfile::SuperFX) return "snes.superfx.instructions";
@@ -532,6 +553,7 @@ private:
     return instructionReserve();
   }
   auto instructionReserve() const -> uint32_t {
+    if(cartridgeProfile == CartridgeProfile::Cx4) return cx4Reserve;
     if(cartridgeProfile == CartridgeProfile::SPC700) return spcReserve;
     if(mapped65816()) return mappedReserve;
     return famicom ? nesRecordReserve : recordReserve;

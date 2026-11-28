@@ -25,6 +25,16 @@ struct HitachiDSP : HG51B, Thread {
   auto step(u32 clocks) -> void override;
   auto halt() -> void override;
 
+  // Capture-local fill identity. Pre-existing and restored pages have no observed ROM origins.
+  struct CacheByte { u32 origin = UINT32_MAX, generation = 0; };
+  struct CacheTrace {
+    std::array<std::array<CacheByte, 512>, 2> bytes{};
+    u64 fillEpoch = 0;
+    u32 generation = 0;
+  } cacheTrace;
+  auto cacheFillStarted() -> void override;
+  auto readCacheByte(n24 address, n1 page, n9 offset) -> n8 override;
+  auto dispatchCacheWord(n16 opcode) -> void override;
   auto power() -> void;
 
   auto isROM(n24 address) -> bool override;
@@ -63,3 +73,7 @@ struct HitachiDSP : HG51B, Thread {
 };
 
 extern HitachiDSP hitachidsp;
+extern u64 cartridgeCaptureEpoch;
+auto failCx4Capture() -> void;
+auto recordCx4Instruction(u32 pc, u16 opcode, u8 page, u32 fillBase, u16 p, u8 flags,
+  const HitachiDSP::CacheByte* bytes) -> void;

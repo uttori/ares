@@ -256,10 +256,15 @@ auto captureContextCommand(const string& request) -> string {
         if(audio.empty() || audio[0] != '{') throw std::runtime_error("context-audio");
         smp.upload = std::make_unique<SMP::UploadTrace>();
         smp.captureEpoch = ++context.nextProcessorEpoch;
-        if(cartridge.has.SuperFX || cartridge.has.SA1) {
+        if(cartridge.has.SuperFX || cartridge.has.SA1 || cartridge.has.HitachiDSP) {
           using Profile = ares_capture::Capture::CartridgeProfile;
           context.processor.cartridgeProfile = cartridge.has.SA1 ? Profile::SA1 : Profile::SuperFX;
           const char* archive = cartridge.has.SA1 ? "sa1.act2" : "superfx.act2";
+          if(cartridge.has.HitachiDSP) {
+            context.processor.cartridgeProfile = Profile::Cx4;
+            archive = "cx4.act2";
+            hitachidsp.cacheTrace = {};
+          }
           context.processor.clockRate(clocks.first, clocks.second);
           auto started = context.processorFile.command(context.processor,
             "start:8388608:instructions:" + contextHex(context.path(archive)) + ":" + std::string(identity[0].data()) +
@@ -298,6 +303,7 @@ auto captureContextCommand(const string& request) -> string {
       std::string processorBoundary;
       if(!context.processor.sessionId().empty()) {
         std::string chip = context.processor.cartridgeProfile == ares_capture::Capture::CartridgeProfile::SA1 ? "sa1" : "superfx";
+        if(context.processor.cartridgeProfile == ares_capture::Capture::CartridgeProfile::Cx4) chip = "cx4";
         processorBoundary = ",\"" + chip + "Session\":\"" + context.processor.sessionId() +
           "\",\"" + chip + "EventThrough\":\"" + std::to_string(context.processor.eventCount()) + "\"";
       }
@@ -343,6 +349,15 @@ auto recordSpcInstruction(const SMP::InstructionTrace& trace) -> void {
   }
   context.audio.spcInstruction(trace.pc, trace.cycle, trace.state.data(), trace.count,
     trace.bytes.data(), trace.origins.data(), trace.generations.data());
+}
+
+auto failCx4Capture() -> void { captureContext.processor.fail("cx4-generation-overflow"); }
+
+auto recordCx4Instruction(u32 pc, u16 opcode, u8 page, u32 fillBase, u16 p, u8 flags,
+    const HitachiDSP::CacheByte* bytes) -> void {
+  u32 origins[] = {bytes[0].origin, bytes[1].origin};
+  u32 generations[] = {bytes[0].generation, bytes[1].generation};
+  readyCartridgeCapture().cx4Instruction(pc, cpu.captureClock, opcode, page, fillBase, p, flags, origins, generations);
 }
 
 auto recordSuperFxInstruction(u32 pc, u64 cycle, u16 sfr, u8 source, u8 dest) -> void {
