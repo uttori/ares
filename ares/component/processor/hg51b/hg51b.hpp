@@ -18,6 +18,10 @@ struct HG51B {
   virtual auto halt() -> void;
   auto wait(n24 address) -> u32;
   auto main() -> void;
+  // Hooks observe the chosen cache slot after wait states and the word before advance can switch pages.
+  virtual auto cacheFillStarted() -> void {}
+  virtual auto readCacheByte(n24 address, n1 page, n9 offset) -> n8 { return read(address); }
+  virtual auto dispatchCacheWord(n16 opcode) -> void {}
   auto execute() -> void;
   auto advance() -> void;
   auto suspend() -> void;

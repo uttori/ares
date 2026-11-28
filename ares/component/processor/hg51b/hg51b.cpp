@@ -48,6 +48,7 @@ auto HG51B::step(u32 clocks) -> void {
 auto HG51B::execute() -> void {
   if(!cache()) return halt();
   auto opcode = programRAM[io.cache.page][r.pc];
+  dispatchCacheWord(opcode);
   advance();
   step(1);
   instructionTable[opcode]();
@@ -87,11 +88,12 @@ auto HG51B::cache() -> bool {
   io.cache.preload = 0;
 
   io.cache.address[io.cache.page] = address;
+  cacheFillStarted();
   for(u32 offset : range(256)) {
     step(wait(address));
-    programRAM[io.cache.page][offset].byte(0) = read(address++);
+    programRAM[io.cache.page][offset].byte(0) = readCacheByte(address++, io.cache.page, offset * 2 + 0);
     step(wait(address));
-    programRAM[io.cache.page][offset].byte(1) = read(address++);
+    programRAM[io.cache.page][offset].byte(1) = readCacheByte(address++, io.cache.page, offset * 2 + 1);
   }
   return io.cache.enable = 0, true;
 }
