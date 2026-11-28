@@ -34,13 +34,14 @@ auto Bus::map(
   const std::function<n8   (n24, n8)>& read,
   const std::function<void (n24, n8)>& write,
   const string& addr, u32 size, u32 base, u32 mask,
-  const std::function<maybe<n8> (n24)>& peek
+  const std::function<maybe<n8> (n24)>& peek, bool program
 ) -> u32 {
   u32 id = 1;
   while(counter[id]) {
     if(++id >= 256) return print("SFC error: bus map exhausted\n"), 0;
   }
 
+  programRom[id] = program;
   reader[id] = read;
   writer[id] = write;
   peeker[id] = peek;

@@ -3,6 +3,7 @@
 namespace ares {
 
 struct SPC700 {
+  virtual auto instructionFetch(n8 value) -> void {}
   virtual auto idle() -> void = 0;
   virtual auto read(n16 address) -> n8 = 0;
   virtual auto write(n16 address, n8 data) -> void = 0;

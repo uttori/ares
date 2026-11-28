@@ -48,10 +48,15 @@ auto CPU::main() -> void {
     }
     auto& trace = nall::GDB::server;
     if(trace.capture.active()) {
+      if(smp.upload) {
+        smp.upload->hostFetches = smp.upload->hostWrites = 0;
+        smp.upload->hostReads.fill(UINT32_MAX);
+      }
       trace.capture.begin(r.pc.d, {u16(r.a.w), u16(r.x.w), u16(r.y.w), u16(r.s.w), u16(r.d.w), u16(r.b), u16(r.pc.b), u16(r.pc.w), u16(r.p), u16(r.e)}, captureClock);
       if(cartridge.has.SA1) trace.capture.mapping = sa1.captureMapping(0, true);
       debugger.instruction();
       instruction();
+      if(smp.upload) smp.finishHostLoad(r.p.m);
       trace.capture.end();
       return;
     }
@@ -67,6 +72,10 @@ auto CPU::main() -> void {
     return instruction();
   }
 
+  if(smp.upload) {
+    smp.upload->hostOpcode = 0;
+    smp.upload->hostAccumulator.fill(UINT32_MAX);
+  }
   if(status.nmiPending) {
     status.nmiPending = 0;
     r.vector = r.e ? 0xfffa : 0xffea;

@@ -21,6 +21,7 @@ auto DSP::echoWrite(n1 channel) -> void {
   if(!echo._readonly) {
     n16 address = echo._address + channel * 2;
     auto sample = echo.output[channel];
+    smp.traceRamWrite(address); smp.traceRamWrite(n16(address + 1));
     apuram[address++] = sample.byte(0);
     apuram[address++] = sample.byte(1);
   }

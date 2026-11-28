@@ -1,5 +1,7 @@
 inline auto SPC700::fetch() -> n8 {
-  return read(PC++);
+  auto value = read(PC++);
+  instructionFetch(value);
+  return value;
 }
 
 inline auto SPC700::load(n8 address) -> n8 {

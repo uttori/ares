@@ -23,10 +23,12 @@ alwaysinline auto Bus::reduce(u32 address, u32 mask) -> u32 {
   return address;
 }
 
-alwaysinline auto Bus::read(n24 address, n8 data) -> n8 {
+alwaysinline auto Bus::read(n24 address, n8 data, u32* origin) -> n8 {
+  if(origin) *origin = UINT32_MAX;
   if(!(address & 0x40e000)) address = 0x7e0000 | (address & 0x1fff);  //de-mirror WRAM
   if(auto result = platform->cheat(address)) return *result;
 
+  if(origin && programRom[lookup[address]]) *origin = target[address];
   return reader[lookup[address]](target[address], data);
 }
 

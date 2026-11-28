@@ -7,6 +7,8 @@ struct CaptureContext {
   std::filesystem::path directory;
   std::ofstream inputs, milestones;
   std::ifstream replayInputs;
+  ares_capture::Capture audio;
+  ares_capture::FileCapture audioFile;
   ares_capture::Capture processor;
   ares_capture::FileCapture processorFile;
   u64 nextProcessorEpoch = 0;
@@ -65,9 +67,11 @@ struct CaptureContext {
     ++pictures;
   }
   auto service() -> void {
+    audioFile.service(audio);
     processorFile.service(processor);
     graphicsFile.service(graphics);
-    if(recording && (processor.incomplete() || graphics.incomplete() || nall::GDB::server.capture.incomplete())) {
+    if(recording && (audio.incomplete() || processor.incomplete() || graphics.incomplete() || nall::GDB::server.capture.incomplete())) {
+      smp.captureEpoch = 0; smp.upload.reset();
       cartridgeCaptureEpoch = 0;
       recording = false;
       nall::GDB::server.capture.fail("context-incomplete");
@@ -121,6 +125,11 @@ struct CaptureContext {
     return value;
   }
   auto abort() -> void {
+    smp.captureEpoch = 0; smp.upload.reset();
+    if(audioFile.owns()) {
+      audioFile.command(audio, "abort:" + audio.sessionId(), true);
+      audioFile = {};
+    }
     cartridgeCaptureEpoch = 0;
     // Private writers have no external release handle. Join their cancelled I/O before rearming.
     if(processorFile.owns()) {
@@ -167,10 +176,11 @@ auto captureContextCommand(const string& request) -> string {
   try {
     if(fields.size() == 1 && fields[0] == "abort") { context.abort(); state = "aborted"; }
     else if(fields.size() == 5 && (fields[0] == "prepare" || fields[0] == "replay" || fields[0] == "restore")) {
-      if(capture.active() || capture.pendingInstruction() || context.recording || context.replaying || context.graphicsFile.owns() || context.processorFile.owns()) return "E09";
+      if(capture.active() || capture.pendingInstruction() || context.recording || context.replaying || context.graphicsFile.owns() || context.processorFile.owns() || context.audioFile.owns()) return "E09";
       context.abort();
       context.graphics = {};
       context.processor = {};
+      context.audio = {};
       for(auto* port : {&controllerPort1, &controllerPort2}) {
         if(port->device && port->device->node->name() != "Gamepad" && port->device->node->name() != "Rumble Gamepad") return "E11";
       }
@@ -238,6 +248,14 @@ auto captureContextCommand(const string& request) -> string {
           ":" + contextHex(identity[1].data()) + ":" + contextHex(identity[2].data()), true);
         if(response.empty() || response[0] != '{') throw std::runtime_error("context-graphics");
         capture.graphics = &context.graphics;
+        context.audio.cartridgeProfile = ares_capture::Capture::CartridgeProfile::SPC700;
+        context.audio.clockRate(clocks.first, clocks.second);
+        auto audio = context.audioFile.command(context.audio,
+          "start:8388608:instructions:" + contextHex(context.path("spc700.act2")) + ":" + std::string(identity[0].data()) +
+          ":" + contextHex(identity[1].data()) + ":" + contextHex(identity[2].data()), true);
+        if(audio.empty() || audio[0] != '{') throw std::runtime_error("context-audio");
+        smp.upload = std::make_unique<SMP::UploadTrace>();
+        smp.captureEpoch = ++context.nextProcessorEpoch;
         if(cartridge.has.SuperFX || cartridge.has.SA1) {
           using Profile = ares_capture::Capture::CartridgeProfile;
           context.processor.cartridgeProfile = cartridge.has.SA1 ? Profile::SA1 : Profile::SuperFX;
@@ -260,6 +278,8 @@ auto captureContextCommand(const string& request) -> string {
       if((!context.recording && !context.stopping) || fields[1] != context.session.c_str()) return "E09";
       if(context.recording) {
         cartridgeCaptureEpoch = 0;
+        smp.captureEpoch = 0; smp.upload.reset();
+        if(context.audio.active()) context.audioFile.command(context.audio, "stop:" + context.audio.sessionId(), true);
         if(context.processor.active()) context.processorFile.command(context.processor, "stop:" + context.processor.sessionId(), true);
         context.endClock = cpu.captureClock;
         context.endPosition = context.position();
@@ -271,14 +291,18 @@ auto captureContextCommand(const string& request) -> string {
         context.recording = false; context.stopping = true;
       }
       context.service();
+      if(context.audio.incomplete()) throw std::runtime_error("context-audio-incomplete");
       if(context.processor.incomplete()) throw std::runtime_error("context-processor-incomplete");
       if(context.graphics.incomplete()) throw std::runtime_error("context-graphics-incomplete");
-      if(context.graphicsFile.owns() || context.processorFile.owns()) return "draining";
+      if(context.graphicsFile.owns() || context.processorFile.owns() || context.audioFile.owns()) return "draining";
       std::string processorBoundary;
       if(!context.processor.sessionId().empty()) {
         std::string chip = context.processor.cartridgeProfile == ares_capture::Capture::CartridgeProfile::SA1 ? "sa1" : "superfx";
         processorBoundary = ",\"" + chip + "Session\":\"" + context.processor.sessionId() +
           "\",\"" + chip + "EventThrough\":\"" + std::to_string(context.processor.eventCount()) + "\"";
+      }
+      if(!context.audio.sessionId().empty()) {
+        processorBoundary += ",\"spc700Session\":\"" + context.audio.sessionId() + "\",\"spc700EventThrough\":\"" + std::to_string(context.audio.eventCount()) + "\"";
       }
       context.writeText("boundaries.json", "{\"session\":\"" + context.session + "\",\"start\":" + context.startPosition +
         ",\"end\":" + context.endPosition + ",\"graphicsSession\":\"" + context.graphics.sessionId() + "\"" +
@@ -307,6 +331,18 @@ static auto readyCartridgeCapture() -> ares_capture::Capture& {
     std::this_thread::yield();
   }
   return context.processor;
+}
+
+auto failSpcCapture() -> void { captureContext.audio.fail("aram-generation-overflow"); }
+
+auto recordSpcInstruction(const SMP::InstructionTrace& trace) -> void {
+  auto& context = captureContext;
+  while(context.audio.active() && !context.audio.ready()) {
+    context.audioFile.service(context.audio);
+    std::this_thread::yield();
+  }
+  context.audio.spcInstruction(trace.pc, trace.cycle, trace.state.data(), trace.count,
+    trace.bytes.data(), trace.origins.data(), trace.generations.data());
 }
 
 auto recordSuperFxInstruction(u32 pc, u64 cycle, u16 sfr, u8 source, u8 dest) -> void {

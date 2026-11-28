@@ -72,7 +72,7 @@ auto Cartridge::loadMemory(AbstractMemory& ram, Markup::Node node) -> void {
 }
 
 template<typename T>  //T = ReadableMemory, WritableMemory, ProtectableMemory
-auto Cartridge::loadMap(Markup::Node map, T& memory) -> n32 {
+auto Cartridge::loadMap(Markup::Node map, T& memory, bool program) -> n32 {
   auto address = map["address"].text();
   auto size = map["size"].natural();
   auto base = map["base"].natural();
@@ -82,7 +82,7 @@ auto Cartridge::loadMap(Markup::Node map, T& memory) -> n32 {
     [&memory](n24 offset) -> maybe<n8> {
       if(offset >= memory.size()) return {};
       return memory.data()[offset];
-    });
+    }, program);
 }
 
 auto Cartridge::loadMap(
@@ -98,7 +98,7 @@ auto Cartridge::loadMap(
 //memory(type=ROM,content=Program)
 auto Cartridge::loadROM(Markup::Node node) -> void {
   loadMemory(rom, node);
-  for(auto leaf : node.find("map")) loadMap(leaf, rom);
+  for(auto leaf : node.find("map")) loadMap(leaf, rom, node["content"].text() == "Program");
 }
 
 //memory(type=RAM,content=Save)

@@ -7,6 +7,7 @@ auto SMP::portRead(n2 port) const -> n8 {
 }
 
 auto SMP::portWrite(n2 port, n8 data) -> void {
+  if(upload) upload->ports[port] = upload->hostWrite;
   if(port == 0) io.apu0 = data;
   if(port == 1) io.apu1 = data;
   if(port == 2) io.apu2 = data;
@@ -112,12 +113,14 @@ inline auto SMP::writeIO(n16 address, n8 data) -> void {
 
     if(data.bit(4)) {
       synchronize(cpu);
+      if(upload) upload->ports[0] = upload->ports[1] = UINT32_MAX;
       io.apu0 = 0x00;
       io.apu1 = 0x00;
     }
 
     if(data.bit(5)) {
       synchronize(cpu);
+      if(upload) upload->ports[2] = upload->ports[3] = UINT32_MAX;
       io.apu2 = 0x00;
       io.apu3 = 0x00;
     }
