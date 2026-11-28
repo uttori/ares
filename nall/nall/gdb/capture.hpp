@@ -86,7 +86,7 @@ public:
   // Selected by the system hook installation, never inferred from register values.
   bool famicom = false;
   // The board selects the host wire layout. Its companion owns an independent processor session.
-  enum class CartridgeProfile { None, SuperFX, SA1, SA1Host };
+  enum class CartridgeProfile { None, SuperFX, SA1, SA1Host, SPC700 };
   CartridgeProfile cartridgeProfile = CartridgeProfile::None;
   auto mapped65816() const -> bool {
     return cartridgeProfile == CartridgeProfile::SA1 || cartridgeProfile == CartridgeProfile::SA1Host;
@@ -112,13 +112,34 @@ public:
     put(state, sfr, 2); state[2] = source; state[3] = dest;
     for(unsigned i = 0; i < 3; ++i) put(state + 4 + 4*i, i < count ? origins[i] : UINT32_MAX, 4);
   }
+  // SPC700: six dispatch registers/flags and three (origin, ARAM write generation) pairs.
+  static constexpr uint32_t spcReserve = 51 + 3 + 30;
+  auto spcInstruction(uint16_t pc, uint64_t cycle, const uint8_t* state, unsigned count,
+                      const uint8_t* bytes, const uint32_t* origins, const uint32_t* generations) -> void {
+    if(!recording || cartridgeProfile != CartridgeProfile::SPC700) return;
+    if(!count || count > 3 || !ready() || produced == UINT64_MAX || ordinal == UINT64_MAX) { fail("spc-record-bound"); return; }
+    auto* out = append(1, 81 + count, cycle);
+    if(!out) return;
+    put(out + 16, 4, 4); put(out + 20, 4, 4);
+    put(out + 32, ++ordinal, 8); put(out + 40, pc, 8);
+    out[48] = count; put(out + 49, 30, 2);
+    std::memcpy(out + 51, bytes, count);
+    auto* snapshot = out + 51 + count;
+    std::memcpy(snapshot, state, 6);
+    for(unsigned i = 0; i < 3; ++i) {
+      put(snapshot + 6 + i * 4, i < count ? origins[i] : UINT32_MAX, 4);
+      put(snapshot + 18 + i * 4, i < count ? generations[i] : 0, 4);
+    }
+  }
   static constexpr uint32_t nesRecordReserve = 91; // common + identity + three bytes + 37-byte state
   auto architectureName() const -> const char* {
+    if(cartridgeProfile == CartridgeProfile::SPC700) return "snes.spc700";
     if(cartridgeProfile == CartridgeProfile::SA1) return "snes.sa1";
     if(cartridgeProfile == CartridgeProfile::SuperFX) return "snes.superfx";
     return famicom ? "65xx.2a03" : "snes.65816";
   }
   auto addressSpaceName() const -> const char* {
+    if(cartridgeProfile == CartridgeProfile::SPC700) return "snes.spc700.aram";
     if(cartridgeProfile == CartridgeProfile::SA1) return "snes.sa1.bus";
     if(cartridgeProfile == CartridgeProfile::SuperFX) return "snes.superfx.bus";
     return famicom ? "nes.cpu" : "snes.cpu";
@@ -456,6 +477,7 @@ public:
   auto incomplete() const -> bool { return state == "incomplete"; }
   auto complete() const -> bool { return state == "complete"; }
   auto scopeName() const -> const char* {
+    if(cartridgeProfile == CartridgeProfile::SPC700) return "snes.spc700.instructions";
     if(cartridgeProfile == CartridgeProfile::SA1) return "snes.sa1.instructions";
     if(cartridgeProfile == CartridgeProfile::SuperFX) return "snes.superfx.instructions";
     if(famicom) return busOnly ? "nes.cpu-bus-ppu" : "nes.2a03.instructions";
@@ -510,6 +532,7 @@ private:
     return instructionReserve();
   }
   auto instructionReserve() const -> uint32_t {
+    if(cartridgeProfile == CartridgeProfile::SPC700) return spcReserve;
     if(mapped65816()) return mappedReserve;
     return famicom ? nesRecordReserve : recordReserve;
   }

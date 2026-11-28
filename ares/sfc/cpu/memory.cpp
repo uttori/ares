@@ -47,7 +47,12 @@ auto CPU::read(n24 address) -> n8 {
   step(status.clockCount - 4);
   captureBusReady();
   if(cartridge.has.SA1) sa1.hostReadOrigin = UINT32_MAX;
-  auto data = bus.read(address, r.mdr);
+  u32 origin;
+  auto data = bus.read(address, r.mdr, smp.upload ? &origin : nullptr);
+  if(smp.upload) {
+    if(cartridge.has.SA1) origin = sa1.hostReadOrigin < 0x1000000 ? sa1.hostReadOrigin : UINT32_MAX;
+    smp.upload->hostReads = {smp.upload->hostReads[1], origin};
+  }
   if(cartridge.has.SA1) fetchOrigin = sa1.hostReadOrigin;
   captureBus(address, data, false);
   step(4);
@@ -65,7 +70,11 @@ auto CPU::write(n24 address, n8 data) -> void {
   r.mar = address;
   step(status.clockCount);
   captureBusReady();
+  // Only a CPU STA can propagate the preceding load. DMA and debugger writes enter with an unknown origin.
+  if(smp.upload && smp.upload->hostOpcode == 0x8d && smp.upload->hostWrites < 2)
+    smp.upload->hostWrite = smp.upload->hostAccumulator[smp.upload->hostWrites++];
   bus.write(address, r.mdr = data);
+  if(smp.upload) smp.upload->hostWrite = UINT32_MAX;
   captureBus(address, data, true);
   nall::GDB::server.traceMemory(address, data, 1);
 }
@@ -89,6 +98,7 @@ auto CPU::readDisassembler(n24 address) -> n8 {
 }
 
 auto CPU::instructionFetch(n24 address, n8 value) -> void {
+  if(smp.upload && !smp.upload->hostFetches++) smp.upload->hostOpcode = value;
   nall::GDB::server.traceFetch(address, value);
   if(cartridge.has.SA1) nall::GDB::server.capture.fetchMapped(value, fetchOrigin);
   else nall::GDB::server.capture.fetch(value);

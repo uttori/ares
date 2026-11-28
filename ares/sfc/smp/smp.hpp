@@ -31,6 +31,33 @@ struct SMP : SPC700, Thread {
 
   n8 iplrom[64];
 
+  // Capture-only shadow memory. A fresh session has no evidence about pre-existing ARAM.
+  struct Backing { u32 origin = UINT32_MAX, generation = 0; };
+  struct UploadTrace {
+    std::array<Backing, 65536> aram{};
+    std::array<u32, 4> ports{UINT32_MAX, UINT32_MAX, UINT32_MAX, UINT32_MAX};
+    u32 accumulator = UINT32_MAX, hostWrite = UINT32_MAX;
+    std::array<u32, 2> hostReads{}, hostAccumulator{UINT32_MAX, UINT32_MAX};
+    u32 hostFetches = 0, hostWrites = 0;
+    u8 hostOpcode = 0;
+  };
+  std::unique_ptr<UploadTrace> upload;
+  u64 captureEpoch = 0;
+  struct InstructionTrace {
+    u64 epoch = 0, cycle = 0;
+    u16 pc = 0;
+    unsigned count = 0;
+    std::array<u8, 6> state{};
+    std::array<u8, 3> bytes{};
+    std::array<u32, 3> origins{}, generations{};
+    Backing read;
+  } trace;
+  auto instructionFetch(n8 value) -> void override;
+  auto finishTrace() -> void;
+  auto traceRamWrite(n16 address, u32 origin = UINT32_MAX) -> void;
+  auto finishHostLoad(bool narrow) -> void;
+
+
 private:
   struct IO {
     //timing
@@ -69,7 +96,7 @@ private:
   } io;
 
   //memory.cpp
-  auto readRAM(n16 address) -> n8;
+  auto readRAM(n16 address, bool latch = false) -> n8;
   auto writeRAM(n16 address, n8 data) -> void;
 
   auto idle() -> void override;
@@ -111,3 +138,5 @@ private:
 };
 
 extern SMP smp;
+auto recordSpcInstruction(const SMP::InstructionTrace& trace) -> void;
+auto failSpcCapture() -> void;

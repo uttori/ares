@@ -5,6 +5,7 @@ auto DSP::Debugger::load(Node::Object parent) -> void {
     return dsp.apuram[n16(address)];
   });
   memory.ram->setWrite([&](u32 address, u8 data) -> void {
+    smp.traceRamWrite(n16(address));
     dsp.apuram[n16(address)] = data;
   });
 }
