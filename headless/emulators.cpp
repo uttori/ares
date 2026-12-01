@@ -423,6 +423,11 @@ auto connectDefaultPorts(ares::Node::System& root) -> void {
   tryConnectPort(root, "Tape Deck/Tray");
   tryConnectPort(root, "PC Engine LD/Disc Tray");
   tryConnectPort(root, "Nintendo 64DD/Disk Drive");
+  if(auto port = root->find<ares::Node::Port>("Controller Port 1")) {
+    auto devices = port->supported();
+    if(std::find(devices.begin(), devices.end(), "NUS Checker Panel") != devices.end())
+      tryConnectPort(root, "Controller Port 1", string{"NUS Checker Panel"});
+  }
   for(u32 id : range(8)) {
     tryConnectPort(root, {"Controller Port ", id + 1}, string{"Gamepad"});
     tryConnectPort(root, {"Controller Port ", id + 1});
