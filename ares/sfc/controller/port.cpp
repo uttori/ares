@@ -39,6 +39,7 @@ auto ControllerPort::allocate(string name) -> Node::Peripheral {
   if(name == "Super Multitap" ) device = std::make_unique<SuperMultitap>(port);
   if(name == "Super Scope"    ) device = std::make_unique<SuperScope>(port);
   if(name == "Twin Tap"       ) device = std::make_unique<TwinTap>(port);
+  if(name == "NUS Checker Panel" && this == &controllerPort1) device = std::make_unique<CheckerPanel>(port);
   if(device) return device->node;
   return {};
 }

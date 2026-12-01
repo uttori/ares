@@ -1,10 +1,13 @@
 #include <sfc/sfc.hpp>
 #include "bt-gamecart.hpp"
+#include <nall/file-map.hpp>
+#include <optional>
 
 namespace ares::SuperFamicom {
 
 Cartridge& cartridge = cartridgeSlot.cartridge;
 #include "bt-gamecart.cpp"
+#include "nus-checker.cpp"
 #include "slot.cpp"
 #include "load.cpp"
 #include "save.cpp"
@@ -26,6 +29,7 @@ auto Cartridge::connect() -> void {
   information.board  = pak->attribute("board");
 
   loadCartridge();
+  if(information.board == "NUS-CHECKER") checker.connect();
   if(auto download = pak->read("bt.download.rom"); download && rom.size() == 64_KiB) {
     btGameCart.connect(download);
   }
@@ -65,6 +69,7 @@ auto Cartridge::disconnect() -> void {
   if(has.SufamiTurboSlotA) sufamiturboSlotA.unload();
   if(has.SufamiTurboSlotB) sufamiturboSlotB.unload();
 
+  if(checker.bytes) checker.disconnect();
   btGameCart.disconnect();
   rom.reset();
   ram.reset();
@@ -74,6 +79,7 @@ auto Cartridge::disconnect() -> void {
 }
 
 auto Cartridge::power(bool reset) -> void {
+  if(checker.bytes) checker.power();
   if(btGameCart.active()) btGameCart.power();
   if(has.ICD) icd.power();
   if(has.MCC) mcc.power();
