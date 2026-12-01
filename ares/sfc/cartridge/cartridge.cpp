@@ -1,8 +1,11 @@
 #include <sfc/sfc.hpp>
+#include <nall/file-map.hpp>
+#include <optional>
 
 namespace ares::SuperFamicom {
 
 Cartridge& cartridge = cartridgeSlot.cartridge;
+#include "nus-checker.cpp"
 #include "slot.cpp"
 #include "load.cpp"
 #include "save.cpp"
@@ -24,6 +27,7 @@ auto Cartridge::connect() -> void {
   information.board  = pak->attribute("board");
 
   loadCartridge();
+  if(information.board == "NUS-CHECKER") checker.connect();
   if(has.SA1) sa1.load(node);
   if(has.SuperFX) superfx.load(node);
   if(has.ARMDSP) armdsp.load(node);
@@ -60,6 +64,7 @@ auto Cartridge::disconnect() -> void {
   if(has.SufamiTurboSlotA) sufamiturboSlotA.unload();
   if(has.SufamiTurboSlotB) sufamiturboSlotB.unload();
 
+  if(checker.bytes) checker.disconnect();
   rom.reset();
   ram.reset();
   bus.reset();
@@ -68,6 +73,7 @@ auto Cartridge::disconnect() -> void {
 }
 
 auto Cartridge::power(bool reset) -> void {
+  if(checker.bytes) checker.power();
   if(has.ICD) icd.power();
   if(has.MCC) mcc.power();
   if(has.DIP) dip.power();
