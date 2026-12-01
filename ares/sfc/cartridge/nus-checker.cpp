@@ -72,6 +72,13 @@ struct NusChecker {
   }
 
   auto readBus(n24 address, n8 data) -> n8 {
+    n8 value = readMapped(address, data);
+    // Board RAM is deterministic until a research fixture drives it between instructions.
+    if(fixture || address == 0x21c2 || address == 0x21c6) return captureCheckerInput(address, value);
+    return value;
+  }
+
+  auto readMapped(n24 address, n8 data) -> n8 {
     if(auto result = read(address)) return *result;
     if(address == 0x2140) return cpu.readAPU(address, data);
     if(address >= 0x700000 && cartridge.ram.size()) return cartridge.ram.read((address & 0x7fff) % cartridge.ram.size());

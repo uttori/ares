@@ -6,7 +6,8 @@ namespace {
 struct CaptureContext {
   std::filesystem::path directory;
   std::ofstream inputs, milestones;
-  std::ifstream replayInputs;
+  std::ifstream replayInputs, replayChecker;
+  std::ofstream checkerInputs;
   ares_capture::Capture audio;
   ares_capture::FileCapture audioFile;
   ares_capture::Capture processor;
@@ -23,8 +24,11 @@ struct CaptureContext {
 
   auto path(const char* name) const -> std::string { return (directory / name).string(); }
   auto machine() const -> std::string {
+    std::string checker;
+    if(cartridge.information.board == "NUS-CHECKER")
+      checker = std::getenv("UTTORI_CHECKER_BOARD") ? ",\"checkerInputs\":\"fixture\"" : ",\"checkerInputs\":\"panel\"";
     return std::string("{\"region\":\"") + (Region::PAL() ? "PAL" : "NTSC") +
-      "\",\"accuratePpu\":" + (ppu.accurate ? "true" : "false") + "}";
+      "\",\"accuratePpu\":" + (ppu.accurate ? "true" : "false") + checker + "}";
   }
   auto frameClocks() const -> u64 { return 1364 * (Region::PAL() ? 312 : 262); }
   auto position() const -> std::string {
@@ -75,7 +79,7 @@ struct CaptureContext {
       cartridgeCaptureEpoch = 0;
       recording = false;
       nall::GDB::server.capture.fail("context-incomplete");
-      inputs.close(); milestones.close();
+      inputs.close(); checkerInputs.close(); milestones.close();
     }
   }
   // Called before reportPC acknowledges a CPU boundary, including WAI/STP idle.
@@ -86,6 +90,10 @@ struct CaptureContext {
       if(cpu.captureClock >= endClock || replayFailed) {
         replaying = false;
         bool consumed = replayInputs.peek() == std::char_traits<char>::eof();
+        if(replayChecker.is_open()) {
+          consumed &= replayChecker.peek() == std::char_traits<char>::eof();
+          replayChecker.close();
+        }
         replayInputs.close();
         replayFailed |= cpu.captureClock != endClock || !consumed ||
           !std::equal(replayEndWram.begin(), replayEndWram.end(), reinterpret_cast<const u8*>(cpu.wram));
@@ -124,6 +132,25 @@ struct CaptureContext {
     if(!inputs) nall::GDB::server.capture.fail("context-input-write");
     return value;
   }
+  // Keep cartridge inputs separate from $4016/$4017 serial samples. A clock and bus address
+  // on each byte detect both a divergent guest and a truncated or reordered recording.
+  auto checkerInput(u32 address, u8 value) -> u8 {
+    if(!recording && !replaying) return value;
+    std::array<u8, 12> row{};
+    for(unsigned i = 0; i < 8; ++i) row[i] = cpu.captureClock >> (8 * i);
+    for(unsigned i = 0; i < 3; ++i) row[8 + i] = address >> (8 * i);
+    if(replaying) {
+      std::array<u8, 12> saved{};
+      replayChecker.read(reinterpret_cast<char*>(saved.data()), saved.size());
+      if(!replayChecker || !std::equal(row.begin(), row.end() - 1, saved.begin())) replayFailed = true;
+      return saved.back();
+    }
+    row.back() = value;
+    checkerInputs.write(reinterpret_cast<char*>(row.data()), row.size());
+    if(!checkerInputs) nall::GDB::server.capture.fail("checker-input-write");
+    return value;
+  }
+
   auto abort() -> void {
     smp.captureEpoch = 0; smp.upload.reset();
     if(audioFile.owns()) {
@@ -141,7 +168,7 @@ struct CaptureContext {
       graphicsFile.command(graphics, "abort:" + graphics.sessionId(), true);
       graphicsFile = {};
     }
-    inputs.close(); milestones.close(); replayInputs.close();
+    inputs.close(); checkerInputs.close(); milestones.close(); replayInputs.close(); replayChecker.close();
     if(ppu.implementation && ppu.screen()) ppu.screen()->setCaptureMarker({});
     prepared = recording = stopping = replaying = false;
   }
@@ -182,7 +209,10 @@ auto captureContextCommand(const string& request) -> string {
       context.processor = {};
       context.audio = {};
       for(auto* port : {&controllerPort1, &controllerPort2}) {
-        if(port->device && port->device->node->name() != "Gamepad" && port->device->node->name() != "Rumble Gamepad") return "E11";
+        if(!port->device) continue;
+        auto name = port->device->node->name();
+        if(name == "NUS Checker Panel" && port == &controllerPort1 && cartridge.information.board == "NUS-CHECKER") continue;
+        if(name != "Gamepad" && name != "Rumble Gamepad") return "E11";
       }
       context.directory = std::filesystem::u8path(contextDecode(fields[1]));
       if(!context.directory.is_absolute()) return "E02";
@@ -227,12 +257,20 @@ auto captureContextCommand(const string& request) -> string {
       if(fields[0] == "restore") return "restored";
       context.replayInputs.open(context.path("inputs.bin"), std::ios::binary);
       if(!context.replayInputs) return "E08";
+      if(cartridge.information.board == "NUS-CHECKER") {
+        context.replayChecker.open(context.path("checker-inputs.bin"), std::ios::binary);
+        if(!context.replayChecker) return "E08";
+      }
       context.replaying = true; context.replayFailed = false;
       state = "replaying";
     } else if(fields.size() == 2 && fields[0] == "start") {
       if(!context.prepared || !capture.active() || capture.eventCount() || fields[1] != capture.sessionId().c_str() || cpu.captureClock != context.startClock) return "E09";
       context.session = capture.sessionId();
       context.startPosition = context.position();
+      if(cartridge.information.board == "NUS-CHECKER") {
+        context.checkerInputs.open(context.path("checker-inputs.bin"), std::ios::binary);
+        if(!context.checkerInputs) throw std::runtime_error("checker-input-open");
+      }
       context.inputs.open(context.path("inputs.bin"), std::ios::binary);
       context.milestones.open(context.path("milestones.jsonl"));
       if(!context.inputs || !context.milestones) throw std::runtime_error("context-open");
@@ -289,6 +327,10 @@ auto captureContextCommand(const string& request) -> string {
         context.endClock = cpu.captureClock;
         context.endPosition = context.position();
         context.wram("wram-end.bin"); context.screenshot("656e64");
+        if(context.checkerInputs.is_open()) {
+          context.checkerInputs.close();
+          if(!context.checkerInputs) throw std::runtime_error("checker-input-close");
+        }
         context.inputs.close(); context.milestones.close();
         if(!context.inputs || !context.milestones) throw std::runtime_error("context-close");
         context.writeText("end-clock.txt", std::to_string(context.endClock));
@@ -373,5 +415,7 @@ auto recordSa1Instruction(const SA1::Trace& trace) -> void {
   for(unsigned i = 0; i < trace.count; ++i) capture.fetchMapped(trace.bytes[i], trace.origins[i]);
   capture.end();
 }
+
+auto captureCheckerInput(u32 address, u8 value) -> u8 { return captureContext.checkerInput(address, value); }
 
 auto captureControllerInput(u8 port, u8 value) -> u8 { return captureContext.input(port, value); }
