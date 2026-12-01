@@ -23,6 +23,7 @@ struct Controller {
 };
 
 #include "port.hpp"
+#include "checker-panel.hpp"
 #include "gamepad/gamepad.hpp"
 #include "rumble-gamepad/rumble-gamepad.hpp"
 #include "justifier/justifier.hpp"

@@ -30,6 +30,37 @@ SuperFamicom::SuperFamicom() {
     device.digital("Start",  virtualPorts[id].pad.start);
     port.append(device); }
 
+  if(id == 0) {
+    InputDevice device{"NUS Checker Panel"};
+    device.digital("7", virtualPorts[id].pad.seven);
+    device.digital("4", virtualPorts[id].pad.four);
+    device.digital("1", virtualPorts[id].pad.one);
+    device.digital("0", virtualPorts[id].pad.zero);
+    device.digital("Blue", virtualPorts[id].pad.north);
+    device.digital("Left", virtualPorts[id].pad.left);
+    device.digital("8", virtualPorts[id].pad.eight);
+    device.digital("5", virtualPorts[id].pad.five);
+    device.digital("2", virtualPorts[id].pad.two);
+    device.digital("F", virtualPorts[id].pad.l_bumper);
+    device.digital("Up", virtualPorts[id].pad.up);
+    device.digital("Down", virtualPorts[id].pad.down);
+    device.digital("9", virtualPorts[id].pad.nine);
+    device.digital("6", virtualPorts[id].pad.six);
+    device.digital("3", virtualPorts[id].pad.three);
+    device.digital("E", virtualPorts[id].pad.end);
+    device.digital("Exit", virtualPorts[id].pad.south);
+    device.digital("Right", virtualPorts[id].pad.right);
+    device.digital("A", virtualPorts[id].pad.star);
+    device.digital("B", virtualPorts[id].pad.clear);
+    device.digital("C", virtualPorts[id].pad.pound);
+    device.digital("D", virtualPorts[id].pad.point);
+    device.digital("OK", virtualPorts[id].pad.east);
+    device.digital("Key 17", virtualPorts[id].pad.r_bumper);
+    device.digital("Start", virtualPorts[id].pad.start);
+    device.digital("Insert", virtualPorts[id].pad.select);
+    port.append(device);
+  }
+
   { InputDevice device{"Rumble Gamepad"};
     device.digital("Up",     virtualPorts[id].pad.up);
     device.digital("Down",   virtualPorts[id].pad.down);
@@ -218,7 +249,7 @@ auto SuperFamicom::load() -> LoadResult {
   }
 
   if(auto port = root->find<ares::Node::Port>("Controller Port 1")) {
-    port->allocate("Gamepad");
+    port->allocate(game->pak->attribute("board") == "NUS-CHECKER" ? "NUS Checker Panel" : "Gamepad");
     port->connect();
   }
 
