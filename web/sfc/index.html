@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>ares SNES player</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body { margin: 0; color: #eee; background: #101113; color-scheme: dark; font: 14px system-ui,sans-serif; }
+    .screen { overflow: auto; background: #080a09; }
+    canvas { display: block; margin-inline: auto; image-rendering: pixelated; background: black; }
+    canvas:focus-visible { outline: 2px solid #a9deb9; outline-offset: -2px; }
+    footer { padding: .4rem .6rem; display: flex; flex-wrap: wrap; gap: .4rem .8rem; align-items: center; }
+    summary, button { cursor: pointer; }
+    #status:empty { display: none; }
+  </style>
+</head>
+<body>
+  <div class="screen"><canvas width="282" height="242" tabindex="0" aria-label="SNES screen. Focus to play with the keyboard."></canvas></div>
+  <footer>
+    <label id="picker">Open local ROM <input type="file" accept=".smc,.sfc"></label>
+    <span id="status" role="status">Loading player…</span>
+    <label>Scale <select id="scale"><option value="1">1× (native)</option><option value="2">2×</option><option value="3">3×</option></select></label>
+    <button id="sound" type="button" disabled aria-pressed="false">Sound</button>
+    <details><summary>Controls</summary>Click the screen to play. Arrows move. Enter is Start and Shift is Select. Z/X are B/A, A/S are Y/X, and Q/W are L/R. Standard gamepads also work.</details>
+  </footer>
+  <script type="module" src="./player.js"></script>
+</body>
+</html>

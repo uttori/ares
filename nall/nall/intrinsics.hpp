@@ -90,6 +90,15 @@ namespace nall {
     static constexpr bool Linux   = 0;
     static constexpr bool BSD     = 1;
   };
+#elif defined(__EMSCRIPTEN__)
+  #define PLATFORM_EMSCRIPTEN
+  struct Platform {
+    static constexpr bool Windows = 0;
+    static constexpr bool MacOS   = 0;
+    static constexpr bool Android = 0;
+    static constexpr bool Linux   = 0;
+    static constexpr bool BSD     = 0;
+  };
 #else
   #error "unable to detect platform"
 #endif
@@ -255,6 +264,18 @@ namespace nall {
     static constexpr bool rv64  = 0;
     static constexpr bool rv32  = 1;
   };
+#elif defined(__wasm32__)
+  #define ARCHITECTURE_WASM32
+  struct Architecture {
+    static constexpr bool x86   = 0;
+    static constexpr bool amd64 = 0;
+    static constexpr bool arm64 = 0;
+    static constexpr bool arm32 = 0;
+    static constexpr bool ppc64 = 0;
+    static constexpr bool ppc32 = 0;
+    static constexpr bool rv64  = 0;
+    static constexpr bool rv32  = 0;
+  };
 #else
   #error "unable to detect architecture"
 #endif
@@ -265,7 +286,7 @@ namespace nall {
 
 /* Endian detection */
 
-#if (defined(__BYTE_ORDER) && defined(__LITTLE_ENDIAN) && __BYTE_ORDER == __LITTLE_ENDIAN) || defined(__LITTLE_ENDIAN__) || defined(__i386__) || defined(__amd64__) || defined(_M_IX86) || defined(_M_AMD64) || defined(_M_ARM64)
+#if defined(__wasm32__) || (defined(__BYTE_ORDER) && defined(__LITTLE_ENDIAN) && __BYTE_ORDER == __LITTLE_ENDIAN) || defined(__LITTLE_ENDIAN__) || defined(__i386__) || defined(__amd64__) || defined(_M_IX86) || defined(_M_AMD64) || defined(_M_ARM64)
   #define ENDIAN_LITTLE
   struct Endian {
     static constexpr bool Little = 1;
