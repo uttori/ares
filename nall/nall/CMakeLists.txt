@@ -1,4 +1,8 @@
-add_library(nall OBJECT main.cpp nall.cpp sljitAllocator.cpp)
+add_library(nall OBJECT nall.cpp)
+if(NOT EMSCRIPTEN)
+  target_sources(nall PRIVATE main.cpp sljitAllocator.cpp)
+  target_link_libraries(nall PUBLIC sljit)
+endif()
 add_library(ares::nall ALIAS nall)
 
 add_library(nall-headers INTERFACE)
@@ -21,7 +25,6 @@ include(cmake/sources.cmake)
 find_package(Threads REQUIRED)
 target_link_libraries(nall PRIVATE Threads::Threads)
 
-target_link_libraries(nall PUBLIC sljit)
 if(ARES_ENABLE_CHD)
   target_link_libraries(nall PUBLIC chdr-static)
 endif()

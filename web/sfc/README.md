@@ -4,11 +4,19 @@ This frontend runs ares in a dedicated Web Worker. It accepts local LoROM and Hi
 
 ## Build and run
 
-Activate Emscripten 4.0.20 so that `emcc` and `em++` are on PATH. From the repository root, run these commands with Python 3.
+From the repository root, build the ares resource compiler for your host. The browser build uses this tool to embed the SNES firmware and board descriptions. Follow the prerequisites for your host in the [ares build instructions](../../README.md#building-ares).
 
 ```sh
-python3 web/sfc/build.py build/wasm-sfc
-python3 -m http.server 8080 --bind 127.0.0.1 --directory build/wasm-sfc/public
+cmake -S . -B build_native
+cmake --build build_native --target sourcery --config Release
+```
+
+Activate the Emscripten SDK (tested with 4.0.20) and make sure Ninja is on your path. The preset uses the SDK in `EMSDK` and the host tool in `build_native`. If you already built sourcery elsewhere, pass `-Dsourcery_DIR=/path/to/native/build` when configuring.
+
+```sh
+cmake --preset wasm-sfc
+cmake --build --preset wasm-sfc
+emrun --no-browser --hostname 127.0.0.1 --port 8080 build_wasm/public/index.html
 ```
 
 Open [the local player](http://127.0.0.1:8080/) and choose a cartridge. Focus the canvas to use the keyboard or a standard gamepad. The Sound button enables stereo playback. The player stores battery RAM in the browser under the cartridge’s SHA-256. Each file selection starts a fresh worker.
@@ -36,4 +44,9 @@ The worker sends `{ ready: true, battery }` when boot completes. It accepts a 12
 
 ## Scheduling
 
-Emscripten fibers switch between emulated chips on one browser thread. The default build advances the DSP one 24-clock phase at a time until it catches up with the SMP. The build derives the phases from the original DSP instruction order and checks all 32 yield points. Pass `--reference` to build with the original fiber schedule for comparison.
+Emscripten fibers switch between emulated chips on one browser thread. The default build advances the DSP one 24-clock phase at a time until it catches up with the SMP. Both schedules use the same 32 phases in the [DSP implementation](../../ares/sfc/dsp/dsp.cpp). To compare the standard fiber schedule, build it in a separate directory.
+
+```sh
+cmake --preset wasm-sfc -B build_wasm_reference -DARES_SFC_DSP_CATCH_UP=OFF
+cmake --build build_wasm_reference --target web-sfc
+```

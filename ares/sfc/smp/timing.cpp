@@ -22,7 +22,11 @@ inline auto SMP::wait(bool halve, maybe<n16> address) -> void {
 inline auto SMP::step(u32 clocks) -> void {
   Thread::step(clocks);
   Thread::synchronize(cpu);
+#if defined(ARES_SFC_DSP_CATCH_UP)
+  dsp.catchUp(Thread::clock());
+#else
   Thread::synchronize(dsp);
+#endif
 }
 
 inline auto SMP::stepTimers(u32 clocks) -> void {

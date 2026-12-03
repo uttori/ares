@@ -17,6 +17,17 @@
       }
     },
     {
+      "name": "wasm-sfc",
+      "displayName": "Super Famicom browser player",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build_wasm",
+      "toolchainFile": "$env{EMSDK}/upstream/emscripten/cmake/Modules/Platform/Emscripten.cmake",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "ARES_UNITY_CORES": true
+      }
+    },
+    {
       "name": "macos",
       "displayName": "macOS",
       "description": "Xcode project (host architecture by default)",
@@ -189,6 +200,11 @@
     }
   ],
   "buildPresets": [
+    {
+      "name": "wasm-sfc",
+      "configurePreset": "wasm-sfc",
+      "targets": ["web-sfc"]
+    },
     {
       "name": "windows",
       "configurePreset": "windows",

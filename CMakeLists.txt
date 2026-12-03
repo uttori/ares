@@ -4,6 +4,22 @@ include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/common/bootstrap.cmake" NO_POLICY_SCO
 
 project(ares VERSION ${ARES_VERSION_CANONICAL})
 
+# The Emscripten toolchain identifies the target during project(), even on a desktop host.
+include(osconfig)
+
+if(EMSCRIPTEN)
+  include(compiler_common)
+  include(helpers_common)
+  set(ARES_CORES sfc)
+  find_package(sourcery CONFIG REQUIRED HINTS "${CMAKE_SOURCE_DIR}/build_native" NO_CMAKE_FIND_ROOT_PATH)
+  add_compile_options(-fwrapv -fno-strict-aliasing $<$<COMPILE_LANGUAGE:CXX>:-fno-char8_t>)
+  add_subdirectory(nall/nall)
+  add_subdirectory(libco)
+  add_subdirectory(ares)
+  add_subdirectory(web/sfc)
+  return()
+endif()
+
 include(compilerconfig)
 include(defaults)
 include(helpers)

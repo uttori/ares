@@ -31,7 +31,14 @@ set(ARES_LEGAL_COPYRIGHT_SHORT "2004-${CURRENT_YEAR} ares team, Near")
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake/common" "${CMAKE_CURRENT_SOURCE_DIR}/cmake/finders")
 
 include(versionconfig)
-include(osconfig)
+# CMake reads the macOS deployment target when project() enables the compilers.
+if(CMAKE_HOST_SYSTEM_NAME STREQUAL "Darwin")
+  if(NOT DEFINED ENV{MACOSX_DEPLOYMENT_TARGET})
+    if(NOT DEFINED CMAKE_OSX_DEPLOYMENT_TARGET OR ("${CMAKE_OSX_DEPLOYMENT_TARGET}" STREQUAL ""))
+      set(CMAKE_OSX_DEPLOYMENT_TARGET 11.0 CACHE STRING "macOS deployment target" FORCE)
+    endif()
+  endif()
+endif()
 
 # Allow selection of common build types via UI
 if(NOT CMAKE_GENERATOR MATCHES "(Xcode|Ninja Multi-Config|Visual Studio .+)")
