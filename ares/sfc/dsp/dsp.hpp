@@ -23,6 +23,10 @@ struct DSP : Thread {
   auto unload() -> void;
 
   auto main() -> void;
+#if defined(ARES_SFC_DSP_CATCH_UP)
+  // smpClock uses the shared scheduler timebase returned by Thread::clock().
+  auto catchUp(u64 smpClock) -> void;
+#endif
   auto power(bool reset) -> void;
 
   //memory.cpp
@@ -190,7 +194,11 @@ private:
   auto echo30() -> void;
 
   //dsp.cpp
-  auto tick() -> void;
+  auto runPhase(u32 phase) -> void;
+#if defined(ARES_SFC_DSP_CATCH_UP)
+  // Resuming without a fiber requires remembering the next of 32 phases in this sample.
+  n5 nextPhase;
+#endif
   auto sample(i16 left, i16 right) -> void;
 };
 

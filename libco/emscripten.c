@@ -1,5 +1,5 @@
 #include <emscripten/fiber.h>
-#include <libco/libco.h>
+#include "libco.h"
 #include <stdlib.h>
 
 // Each suspended emulated chip owns both a C stack and an Asyncify unwind stack.
@@ -44,6 +44,7 @@ cothread_t co_create(unsigned size, void (*entry)(void)) {
   return co_derive(context, size, entry);
 }
 
+// The browser worker measures switches per frame by subtracting two unsigned totals.
 static unsigned switches;
 EMSCRIPTEN_KEEPALIVE unsigned switch_count(void) { return switches; }
 

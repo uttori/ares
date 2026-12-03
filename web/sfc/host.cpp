@@ -1,7 +1,6 @@
 #include <sfc/sfc.hpp>
 #include <emscripten.h>
-#include "resources.hpp"
-
+#include "firmware.hpp"
 
 namespace {
 // Nodes and borrowed frame buffers belong to one worker for its entire lifetime.
@@ -83,8 +82,8 @@ EMSCRIPTEN_KEEPALIVE int boot(const uint8_t* rom, unsigned size) {
   auto region = header[0x19];
   bool ntsc = region <= 1 || region == 0x0b || region == 0x0d || region == 0x0f || region == 0x10;
   ares::platform = &browser;
-  browser.system->append("ipl.rom", std::span{ipl});
-  browser.system->append("boards.bml", std::span{boards});
+  browser.system->append("ipl.rom", std::span{Firmware::IPL});
+  browser.system->append("boards.bml", std::span{Firmware::Boards});
   browser.cartridge->setAttribute("board", board);
   browser.cartridge->setAttribute("region", ntsc ? "NTSC" : "PAL");
   browser.cartridge->append("program.rom", std::span{rom, size});
