@@ -29,6 +29,8 @@ ares supports building on Windows, macOS, and various Linux/BSD distributions. S
 * [Linux](https://github.com/ares-emulator/ares/wiki/Build-Instructions-For-Linux)
 * [BSD](https://github.com/ares-emulator/ares/wiki/Build-Instructions-For-BSD)
 
+The [Super Famicom WebAssembly frontend](web/sfc/README.md) includes an Emscripten build and a standalone browser player.
+
 Command-line options
 --------------------
 
