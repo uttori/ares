@@ -1,0 +1,710 @@
+{
+  "date": "2026-12-03",
+  "machine": "Apple M1 Max, 64 GiB, macOS 26.7.3 (25G342)",
+  "browser": "Chrome 158.0.8127.107, V8 15.8.62.84, --js-flags=--wasm-wasmfx",
+  "builds": {
+    "A": {
+      "wasmBytes": 1999871,
+      "wasmSha256": "ea57aeea4d94667721645170696c4c94741d3e35fcae3dafb69bf3517652c623"
+    },
+    "B": {
+      "wasmBytes": 1302355,
+      "wasmSha256": "ec97754912eae72cde24ee30b4c8fa62d918fa95c2c0a1cac45786991b45bd2f"
+    },
+    "C": {
+      "wasmBytes": 1990860,
+      "wasmSha256": "761f5351345b8055f9fc00ea356b4962afdd1d274dde2131fa122b7225b54c2a"
+    }
+  },
+  "workloads": {
+    "mana": {
+      "romSha256": "4c15013131351e694e05f22e38bb1b3e4031dedac77ec75abecebe8520d82d5f",
+      "videoStreamSha256": "367a70ed34ba9f3598040a342993c0d82bdf3ca429c7eab7627316b1dbba0953",
+      "audioStreamSha256": "02122e04370fd28e06673c1bb34408826d4d18ccd93eb81f0cb2874fd55da8a1",
+      "audioBytes": 58782648
+    },
+    "rng": {
+      "romSha256": "71a8035cd0a612bce8778db651a8bf48bb280898ad7cf97e0fe52bb175265d2a",
+      "videoStreamSha256": "c6dcf3fa35167b2095729a6ffcea9c76d5a8b9f1cb50ebeb9eaf24bf4c4e3481",
+      "audioStreamSha256": "9a4c728796526bc6b5c9547780def5898d1da998092b04d8c81edc828c7c6936",
+      "audioBytes": 2683064
+    },
+    "voice": {
+      "romSha256": "01dbada5b262cf4c7ffb3363ef2a38e46d1685138fcb087b8cda945dd468d650",
+      "videoStreamSha256": "6a2d41ef93b7ebc8a674b142e01494b1729250bba064647d9da6a1ea506269de",
+      "audioStreamSha256": "1e7e53e2800fe2ed11232a8d10f1f3c463e7685ea1e6d798304905d220be64d2",
+      "audioBytes": 2683064
+    },
+    "affine": {
+      "romSha256": "2047b628d3d9537a382e668cce17d80e9ee58ddafef1e2d628b1493e494265a4",
+      "videoStreamSha256": "f68e1086df1babd668187644eb40ecfb9179d6e8b7685854309ff1dbf593705e",
+      "audioStreamSha256": "e135cf0d2832cf329801c439521c6b136f71c8e6cfee9beb0443064c423d3a7a",
+      "audioBytes": 2683064
+    },
+    "poll": {
+      "romSha256": "de7e87368bdb84b9b081717e3419e6ad79fa3b30f16d8d6df885e8db45520913",
+      "videoStreamSha256": "c6dcf3fa35167b2095729a6ffcea9c76d5a8b9f1cb50ebeb9eaf24bf4c4e3481",
+      "audioStreamSha256": "9a4c728796526bc6b5c9547780def5898d1da998092b04d8c81edc828c7c6936",
+      "audioBytes": 2683064
+    }
+  },
+  "measurements": {
+    "A": {
+      "mana": [
+        {
+          "audioFrames": 9195,
+          "audible": true,
+          "restoredBytes": 8192,
+          "full": {
+            "frames": 9140,
+            "coreMedianMs": 34.9,
+            "coreP95Ms": 36.7,
+            "overBudgetFrames": 9140,
+            "switchesPerFrame": 35287.079,
+            "deliveredFps": 25.2408
+          },
+          "field": {
+            "frames": 900,
+            "coreMedianMs": 35.2,
+            "coreP95Ms": 38.2,
+            "overBudgetFrames": 900,
+            "switchesPerFrame": 35169.8067,
+            "deliveredFps": 25.3749
+          }
+        },
+        {
+          "audioFrames": 9194,
+          "audible": true,
+          "restoredBytes": 8192,
+          "full": {
+            "frames": 9140,
+            "coreMedianMs": 34.4,
+            "coreP95Ms": 35.1,
+            "overBudgetFrames": 9140,
+            "switchesPerFrame": 35287.079,
+            "deliveredFps": 25.1363
+          },
+          "field": {
+            "frames": 900,
+            "coreMedianMs": 34.4,
+            "coreP95Ms": 35,
+            "overBudgetFrames": 900,
+            "switchesPerFrame": 35169.8067,
+            "deliveredFps": 25.182
+          }
+        },
+        {
+          "audioFrames": 9192,
+          "audible": true,
+          "restoredBytes": 8192,
+          "full": {
+            "frames": 9140,
+            "coreMedianMs": 34.2,
+            "coreP95Ms": 34.9,
+            "overBudgetFrames": 9140,
+            "switchesPerFrame": 35287.079,
+            "deliveredFps": 25.016
+          },
+          "field": {
+            "frames": 900,
+            "coreMedianMs": 34.1,
+            "coreP95Ms": 34.7,
+            "overBudgetFrames": 900,
+            "switchesPerFrame": 35169.8067,
+            "deliveredFps": 25.0712
+          }
+        }
+      ],
+      "rng": [
+        {
+          "audioFrames": 417,
+          "audible": false,
+          "full": {
+            "frames": 360,
+            "coreMedianMs": 31.1,
+            "coreP95Ms": 31.6,
+            "overBudgetFrames": 360,
+            "switchesPerFrame": 35169.8111,
+            "deliveredFps": 26.9105
+          }
+        },
+        {
+          "audioFrames": 417,
+          "audible": false,
+          "full": {
+            "frames": 360,
+            "coreMedianMs": 32.8,
+            "coreP95Ms": 33.2,
+            "overBudgetFrames": 360,
+            "switchesPerFrame": 35169.8111,
+            "deliveredFps": 26.5891
+          }
+        },
+        {
+          "audioFrames": 404,
+          "audible": false,
+          "full": {
+            "frames": 360,
+            "coreMedianMs": 31.7,
+            "coreP95Ms": 32.5,
+            "overBudgetFrames": 360,
+            "switchesPerFrame": 35169.8111,
+            "deliveredFps": 25.8749
+          }
+        }
+      ],
+      "voice": [
+        {
+          "audioFrames": 418,
+          "audible": true,
+          "full": {
+            "frames": 360,
+            "coreMedianMs": 33.6,
+            "coreP95Ms": 34,
+            "overBudgetFrames": 360,
+            "switchesPerFrame": 35169.8111,
+            "deliveredFps": 25.72
+          }
+        },
+        {
+          "audioFrames": 410,
+          "audible": true,
+          "full": {
+            "frames": 360,
+            "coreMedianMs": 32.9,
+            "coreP95Ms": 33.3,
+            "overBudgetFrames": 360,
+            "switchesPerFrame": 35169.8111,
+            "deliveredFps": 25.9118
+          }
+        },
+        {
+          "audioFrames": 410,
+          "audible": true,
+          "full": {
+            "frames": 360,
+            "coreMedianMs": 32.1,
+            "coreP95Ms": 33,
+            "overBudgetFrames": 360,
+            "switchesPerFrame": 35169.8111,
+            "deliveredFps": 26.6184
+          }
+        }
+      ],
+      "affine": [
+        {
+          "audioFrames": 417,
+          "audible": false,
+          "full": {
+            "frames": 360,
+            "coreMedianMs": 33,
+            "coreP95Ms": 33.3,
+            "overBudgetFrames": 360,
+            "switchesPerFrame": 35169.8611,
+            "deliveredFps": 26.8234
+          }
+        },
+        {
+          "audioFrames": 405,
+          "audible": false,
+          "full": {
+            "frames": 360,
+            "coreMedianMs": 31.9,
+            "coreP95Ms": 32.5,
+            "overBudgetFrames": 360,
+            "switchesPerFrame": 35169.8611,
+            "deliveredFps": 26.0766
+          }
+        },
+        {
+          "audioFrames": 416,
+          "audible": false,
+          "full": {
+            "frames": 360,
+            "coreMedianMs": 32.4,
+            "coreP95Ms": 33.1,
+            "overBudgetFrames": 360,
+            "switchesPerFrame": 35169.8611,
+            "deliveredFps": 26.7362
+          }
+        }
+      ],
+      "poll": [
+        {
+          "audioFrames": 417,
+          "audible": false,
+          "full": {
+            "frames": 360,
+            "coreMedianMs": 59.8,
+            "coreP95Ms": 60.3,
+            "overBudgetFrames": 360,
+            "switchesPerFrame": 48326.0778,
+            "deliveredFps": 15.1549
+          }
+        },
+        {
+          "audioFrames": 410,
+          "audible": false,
+          "full": {
+            "frames": 360,
+            "coreMedianMs": 59.7,
+            "coreP95Ms": 60.7,
+            "overBudgetFrames": 360,
+            "switchesPerFrame": 48326.0778,
+            "deliveredFps": 15.5941
+          }
+        },
+        {
+          "audioFrames": 417,
+          "audible": false,
+          "full": {
+            "frames": 360,
+            "coreMedianMs": 56.8,
+            "coreP95Ms": 58.8,
+            "overBudgetFrames": 360,
+            "switchesPerFrame": 48326.0778,
+            "deliveredFps": 15.5369
+          }
+        }
+      ]
+    },
+    "B": {
+      "mana": [
+        {
+          "audioFrames": 9191,
+          "audible": true,
+          "restoredBytes": 8192,
+          "full": {
+            "frames": 9140,
+            "coreMedianMs": 5.2,
+            "coreP95Ms": 5.6,
+            "overBudgetFrames": 0,
+            "switchesPerFrame": 35287.079,
+            "deliveredFps": 60.098
+          },
+          "field": {
+            "frames": 900,
+            "coreMedianMs": 5.2,
+            "coreP95Ms": 5.4,
+            "overBudgetFrames": 0,
+            "switchesPerFrame": 35169.8067,
+            "deliveredFps": 60.0986
+          }
+        },
+        {
+          "audioFrames": 9186,
+          "audible": true,
+          "restoredBytes": 8192,
+          "full": {
+            "frames": 9140,
+            "coreMedianMs": 5.2,
+            "coreP95Ms": 5.5,
+            "overBudgetFrames": 0,
+            "switchesPerFrame": 35287.079,
+            "deliveredFps": 60.0984
+          },
+          "field": {
+            "frames": 900,
+            "coreMedianMs": 5.3,
+            "coreP95Ms": 5.5,
+            "overBudgetFrames": 0,
+            "switchesPerFrame": 35169.8067,
+            "deliveredFps": 60.1174
+          }
+        },
+        {
+          "audioFrames": 9184,
+          "audible": true,
+          "restoredBytes": 8192,
+          "full": {
+            "frames": 9140,
+            "coreMedianMs": 5.2,
+            "coreP95Ms": 5.5,
+            "overBudgetFrames": 0,
+            "switchesPerFrame": 35287.079,
+            "deliveredFps": 60.0979
+          },
+          "field": {
+            "frames": 900,
+            "coreMedianMs": 5.3,
+            "coreP95Ms": 5.5,
+            "overBudgetFrames": 0,
+            "switchesPerFrame": 35169.8067,
+            "deliveredFps": 60.0889
+          }
+        }
+      ],
+      "rng": [
+        {
+          "audioFrames": 411,
+          "audible": false,
+          "full": {
+            "frames": 360,
+            "coreMedianMs": 4.3,
+            "coreP95Ms": 4.5,
+            "overBudgetFrames": 0,
+            "switchesPerFrame": 35169.8111,
+            "deliveredFps": 60.0901
+          }
+        },
+        {
+          "audioFrames": 412,
+          "audible": false,
+          "full": {
+            "frames": 360,
+            "coreMedianMs": 4.3,
+            "coreP95Ms": 4.5,
+            "overBudgetFrames": 0,
+            "switchesPerFrame": 35169.8111,
+            "deliveredFps": 60.1202
+          }
+        },
+        {
+          "audioFrames": 384,
+          "audible": false,
+          "full": {
+            "frames": 360,
+            "coreMedianMs": 4.3,
+            "coreP95Ms": 4.4,
+            "overBudgetFrames": 0,
+            "switchesPerFrame": 35169.8111,
+            "deliveredFps": 60.0931
+          }
+        }
+      ],
+      "voice": [
+        {
+          "audioFrames": 411,
+          "audible": true,
+          "full": {
+            "frames": 360,
+            "coreMedianMs": 4.3,
+            "coreP95Ms": 4.5,
+            "overBudgetFrames": 0,
+            "switchesPerFrame": 35169.8111,
+            "deliveredFps": 60.1182
+          }
+        },
+        {
+          "audioFrames": 411,
+          "audible": true,
+          "full": {
+            "frames": 360,
+            "coreMedianMs": 4.3,
+            "coreP95Ms": 4.5,
+            "overBudgetFrames": 0,
+            "switchesPerFrame": 35169.8111,
+            "deliveredFps": 60.0972
+          }
+        },
+        {
+          "audioFrames": 410,
+          "audible": true,
+          "full": {
+            "frames": 360,
+            "coreMedianMs": 4.3,
+            "coreP95Ms": 4.5,
+            "overBudgetFrames": 0,
+            "switchesPerFrame": 35169.8111,
+            "deliveredFps": 60.1052
+          }
+        }
+      ],
+      "affine": [
+        {
+          "audioFrames": 411,
+          "audible": false,
+          "full": {
+            "frames": 360,
+            "coreMedianMs": 4.3,
+            "coreP95Ms": 4.4,
+            "overBudgetFrames": 0,
+            "switchesPerFrame": 35169.8611,
+            "deliveredFps": 60.1152
+          }
+        },
+        {
+          "audioFrames": 411,
+          "audible": false,
+          "full": {
+            "frames": 360,
+            "coreMedianMs": 4.3,
+            "coreP95Ms": 4.4,
+            "overBudgetFrames": 0,
+            "switchesPerFrame": 35169.8611,
+            "deliveredFps": 60.1313
+          }
+        },
+        {
+          "audioFrames": 411,
+          "audible": false,
+          "full": {
+            "frames": 360,
+            "coreMedianMs": 4.3,
+            "coreP95Ms": 4.4,
+            "overBudgetFrames": 0,
+            "switchesPerFrame": 35169.8611,
+            "deliveredFps": 60.1062
+          }
+        }
+      ],
+      "poll": [
+        {
+          "audioFrames": 411,
+          "audible": false,
+          "full": {
+            "frames": 360,
+            "coreMedianMs": 5.2,
+            "coreP95Ms": 5.4,
+            "overBudgetFrames": 0,
+            "switchesPerFrame": 48326.0778,
+            "deliveredFps": 60.1152
+          }
+        },
+        {
+          "audioFrames": 411,
+          "audible": false,
+          "full": {
+            "frames": 360,
+            "coreMedianMs": 5.1,
+            "coreP95Ms": 5.3,
+            "overBudgetFrames": 0,
+            "switchesPerFrame": 48326.0778,
+            "deliveredFps": 60.1112
+          }
+        },
+        {
+          "audioFrames": 410,
+          "audible": false,
+          "full": {
+            "frames": 360,
+            "coreMedianMs": 5.1,
+            "coreP95Ms": 5.3,
+            "overBudgetFrames": 0,
+            "switchesPerFrame": 48326.0778,
+            "deliveredFps": 60.0992
+          }
+        }
+      ]
+    },
+    "C": {
+      "mana": [
+        {
+          "audioFrames": 9187,
+          "audible": true,
+          "restoredBytes": 8192,
+          "full": {
+            "frames": 9140,
+            "coreMedianMs": 6.1,
+            "coreP95Ms": 6.5,
+            "overBudgetFrames": 98,
+            "switchesPerFrame": 1167.2856,
+            "deliveredFps": 59.499
+          },
+          "field": {
+            "frames": 900,
+            "coreMedianMs": 6.2,
+            "coreP95Ms": 6.4,
+            "overBudgetFrames": 0,
+            "switchesPerFrame": 1050,
+            "deliveredFps": 60.1062
+          }
+        },
+        {
+          "audioFrames": 9185,
+          "audible": true,
+          "restoredBytes": 8192,
+          "full": {
+            "frames": 9140,
+            "coreMedianMs": 6.1,
+            "coreP95Ms": 6.5,
+            "overBudgetFrames": 98,
+            "switchesPerFrame": 1167.2856,
+            "deliveredFps": 59.431
+          },
+          "field": {
+            "frames": 900,
+            "coreMedianMs": 6.2,
+            "coreP95Ms": 6.4,
+            "overBudgetFrames": 0,
+            "switchesPerFrame": 1050,
+            "deliveredFps": 60.0974
+          }
+        },
+        {
+          "audioFrames": 9186,
+          "audible": true,
+          "restoredBytes": 8192,
+          "full": {
+            "frames": 9140,
+            "coreMedianMs": 5.9,
+            "coreP95Ms": 6.2,
+            "overBudgetFrames": 98,
+            "switchesPerFrame": 1167.2856,
+            "deliveredFps": 59.4932
+          },
+          "field": {
+            "frames": 900,
+            "coreMedianMs": 6,
+            "coreP95Ms": 6.2,
+            "overBudgetFrames": 0,
+            "switchesPerFrame": 1050,
+            "deliveredFps": 60.0962
+          }
+        }
+      ],
+      "rng": [
+        {
+          "audioFrames": 411,
+          "audible": false,
+          "full": {
+            "frames": 360,
+            "coreMedianMs": 4.5,
+            "coreP95Ms": 4.7,
+            "overBudgetFrames": 0,
+            "switchesPerFrame": 1050,
+            "deliveredFps": 60.0891
+          }
+        },
+        {
+          "audioFrames": 409,
+          "audible": false,
+          "full": {
+            "frames": 360,
+            "coreMedianMs": 4.5,
+            "coreP95Ms": 4.7,
+            "overBudgetFrames": 0,
+            "switchesPerFrame": 1050,
+            "deliveredFps": 60.1454
+          }
+        },
+        {
+          "audioFrames": 383,
+          "audible": false,
+          "full": {
+            "frames": 360,
+            "coreMedianMs": 4.4,
+            "coreP95Ms": 4.6,
+            "overBudgetFrames": 0,
+            "switchesPerFrame": 1050,
+            "deliveredFps": 60.1233
+          }
+        }
+      ],
+      "voice": [
+        {
+          "audioFrames": 416,
+          "audible": true,
+          "full": {
+            "frames": 360,
+            "coreMedianMs": 4.7,
+            "coreP95Ms": 4.9,
+            "overBudgetFrames": 0,
+            "switchesPerFrame": 1050,
+            "deliveredFps": 60.1072
+          }
+        },
+        {
+          "audioFrames": 414,
+          "audible": true,
+          "full": {
+            "frames": 360,
+            "coreMedianMs": 4.7,
+            "coreP95Ms": 4.9,
+            "overBudgetFrames": 0,
+            "switchesPerFrame": 1050,
+            "deliveredFps": 60.1042
+          }
+        },
+        {
+          "audioFrames": 415,
+          "audible": true,
+          "full": {
+            "frames": 360,
+            "coreMedianMs": 4.5,
+            "coreP95Ms": 4.7,
+            "overBudgetFrames": 0,
+            "switchesPerFrame": 1050,
+            "deliveredFps": 60.0962
+          }
+        }
+      ],
+      "affine": [
+        {
+          "audioFrames": 412,
+          "audible": false,
+          "full": {
+            "frames": 360,
+            "coreMedianMs": 4.5,
+            "coreP95Ms": 4.7,
+            "overBudgetFrames": 0,
+            "switchesPerFrame": 1050.05,
+            "deliveredFps": 60.1192
+          }
+        },
+        {
+          "audioFrames": 409,
+          "audible": false,
+          "full": {
+            "frames": 360,
+            "coreMedianMs": 4.5,
+            "coreP95Ms": 4.7,
+            "overBudgetFrames": 0,
+            "switchesPerFrame": 1050.05,
+            "deliveredFps": 60.1102
+          }
+        },
+        {
+          "audioFrames": 381,
+          "audible": false,
+          "full": {
+            "frames": 360,
+            "coreMedianMs": 4.4,
+            "coreP95Ms": 4.7,
+            "overBudgetFrames": 0,
+            "switchesPerFrame": 1050.05,
+            "deliveredFps": 60.1012
+          }
+        }
+      ],
+      "poll": [
+        {
+          "audioFrames": 416,
+          "audible": false,
+          "full": {
+            "frames": 360,
+            "coreMedianMs": 26.5,
+            "coreP95Ms": 27.1,
+            "overBudgetFrames": 360,
+            "switchesPerFrame": 14206.2667,
+            "deliveredFps": 30.7233
+          }
+        },
+        {
+          "audioFrames": 413,
+          "audible": false,
+          "full": {
+            "frames": 360,
+            "coreMedianMs": 26.9,
+            "coreP95Ms": 27.3,
+            "overBudgetFrames": 360,
+            "switchesPerFrame": 14206.2667,
+            "deliveredFps": 31.321
+          }
+        },
+        {
+          "audioFrames": 401,
+          "audible": false,
+          "full": {
+            "frames": 360,
+            "coreMedianMs": 25.4,
+            "coreP95Ms": 25.8,
+            "overBudgetFrames": 360,
+            "switchesPerFrame": 14206.2667,
+            "deliveredFps": 30.5626
+          }
+        }
+      ]
+    }
+  }
+}

@@ -1,5 +1,7 @@
 #if defined(__clang__) || defined(__GNUC__)
-  #if defined(__EMSCRIPTEN__)
+  #if defined(ARES_WASM_STACK_SWITCHING)
+    #include "wasmfx.c"
+  #elif defined(__EMSCRIPTEN__)
     #include "emscripten.c"
   #elif defined(__i386__)
     #include "x86.c"

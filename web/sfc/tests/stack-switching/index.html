@@ -1,0 +1,20 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>ares fiber handoff probe</title>
+<a href="?switch">Direct Wasm switch</a> · <a href="?asyncify">Emscripten fibers</a> · <a href="?libco">libco reset and stack checks</a>
+<pre id="result">Running…</pre>
+<script type="module">
+  const backend = location.search.slice(1) || 'switch';
+  const result = document.querySelector('#result');
+  const worker = new Worker('./worker.js', {type: 'module'});
+  // A stalled worker never posts a count. Keep this distinct from a compile rejection.
+  const timeout = setTimeout(() => finish({backend, error: 'No worker reply in 60 seconds'}), 60_000);
+  function finish(report) {
+    clearTimeout(timeout);
+    worker.terminate();
+    result.textContent = JSON.stringify(report, null, 2);
+  }
+  worker.onmessage = ({data}) => finish(data);
+  worker.onerror = (event) => finish({backend, error: event.message});
+  worker.postMessage(backend);
+</script>

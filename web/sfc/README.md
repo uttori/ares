@@ -50,3 +50,5 @@ Emscripten fibers switch between emulated chips on one browser thread. The defau
 cmake --preset wasm-sfc -B build_wasm_reference -DARES_SFC_DSP_CATCH_UP=OFF
 cmake --build build_wasm_reference --target web-sfc
 ```
+
+The [stack-switching experiment](tests/stack-switching/README.md) builds the upstream DSP with native Wasm continuations. Its opt-in backend requires browser support for the WasmFX proposal.
