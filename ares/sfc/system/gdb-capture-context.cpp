@@ -7,11 +7,12 @@ struct CaptureContext {
   std::filesystem::path directory;
   std::ofstream inputs, milestones;
   std::ifstream replayInputs, replayChecker;
-  std::ofstream checkerInputs;
+  std::ofstream checkerInputs, dspPorts;
   ares_capture::Capture audio;
   ares_capture::FileCapture audioFile;
   ares_capture::Capture processor;
   ares_capture::FileCapture processorFile;
+  u64 dspRows = 0;
   u64 nextProcessorEpoch = 0;
   ares_capture::Capture graphics;
   ares_capture::FileCapture graphicsFile;
@@ -23,12 +24,15 @@ struct CaptureContext {
   u32 pictures = 0;
 
   auto path(const char* name) const -> std::string { return (directory / name).string(); }
-  auto machine() const -> std::string {
+  auto machine(bool includeDsp = true) const -> std::string {
     std::string checker;
     if(cartridge.information.board == "NUS-CHECKER")
       checker = std::getenv("UTTORI_CHECKER_BOARD") ? ",\"checkerInputs\":\"fixture\"" : ",\"checkerInputs\":\"panel\"";
+    std::string dsp;
+    if(includeDsp && cartridge.has.NECDSP && necdsp.revision == NECDSP::Revision::uPD7725 && necdsp.dsp1Firmware)
+      dsp = ",\"dsp1Firmware\":\"" + std::string(necdsp.dsp1Firmware.data()) + "\"";
     return std::string("{\"region\":\"") + (Region::PAL() ? "PAL" : "NTSC") +
-      "\",\"accuratePpu\":" + (ppu.accurate ? "true" : "false") + checker + "}";
+      "\",\"accuratePpu\":" + (ppu.accurate ? "true" : "false") + checker + dsp + "}";
   }
   auto frameClocks() const -> u64 { return 1364 * (Region::PAL() ? 312 : 262); }
   auto position() const -> std::string {
@@ -79,7 +83,7 @@ struct CaptureContext {
       cartridgeCaptureEpoch = 0;
       recording = false;
       nall::GDB::server.capture.fail("context-incomplete");
-      inputs.close(); checkerInputs.close(); milestones.close();
+      necdsp.tracePorts = false; dspPorts.close(); inputs.close(); checkerInputs.close(); milestones.close();
     }
   }
   // Called before reportPC acknowledges a CPU boundary, including WAI/STP idle.
@@ -168,7 +172,7 @@ struct CaptureContext {
       graphicsFile.command(graphics, "abort:" + graphics.sessionId(), true);
       graphicsFile = {};
     }
-    inputs.close(); checkerInputs.close(); milestones.close(); replayInputs.close(); replayChecker.close();
+    necdsp.tracePorts = false; dspPorts.close(); inputs.close(); checkerInputs.close(); milestones.close(); replayInputs.close(); replayChecker.close();
     if(ppu.implementation && ppu.screen()) ppu.screen()->setCaptureMarker({});
     prepared = recording = stopping = replaying = false;
   }
@@ -237,7 +241,8 @@ auto captureContextCommand(const string& request) -> string {
       if(actual != context.identity) return "E04";
       std::ifstream machineFile(context.path("machine.json"), std::ios::binary);
       std::string machine((std::istreambuf_iterator<char>(machineFile)), {});
-      if(machine != context.machine()) return "E04";
+      // Older DSP-1 recordings predate the firmware descriptor; their ROM and state checks still apply.
+      if(machine != context.machine() && machine != context.machine(false)) return "E04";
       auto stateSize = std::filesystem::file_size(context.path("start.bst"));
       if(stateSize < 538 || stateSize > 32 * 1024 * 1024) return "E05";
       auto bytes = file::read(context.path("start.bst").c_str());
@@ -279,6 +284,12 @@ auto captureContextCommand(const string& request) -> string {
       context.screenshot("7374617274");
       context.nextScreenshot = cpu.captureClock + 300 * context.frameClocks();
       if(!capture.busScope()) {
+        if(cartridge.has.NECDSP && necdsp.revision == NECDSP::Revision::uPD7725 && necdsp.dsp1Firmware) {
+          context.dspPorts.open(context.path("dsp1-ports.bin"), std::ios::binary);
+          if(!context.dspPorts) throw std::runtime_error("dsp1-ports-open");
+          context.dspRows = 0;
+          necdsp.tracePorts = true;
+        }
         auto clocks = capture.clockRatio(); context.graphics.clockRate(clocks.first, clocks.second);
         auto identity = nall::split(context.identity.c_str(), "\n");
         auto response = context.graphicsFile.command(context.graphics,
@@ -324,6 +335,11 @@ auto captureContextCommand(const string& request) -> string {
         smp.captureEpoch = 0; smp.upload.reset();
         if(context.audio.active()) context.audioFile.command(context.audio, "stop:" + context.audio.sessionId(), true);
         if(context.processor.active()) context.processorFile.command(context.processor, "stop:" + context.processor.sessionId(), true);
+        necdsp.tracePorts = false;
+        if(context.dspPorts.is_open()) {
+          context.dspPorts.close();
+          if(!context.dspPorts) throw std::runtime_error("dsp1-ports-close");
+        }
         context.endClock = cpu.captureClock;
         context.endPosition = context.position();
         context.wram("wram-end.bin"); context.screenshot("656e64");
@@ -352,6 +368,8 @@ auto captureContextCommand(const string& request) -> string {
       if(!context.audio.sessionId().empty()) {
         processorBoundary += ",\"spc700Session\":\"" + context.audio.sessionId() + "\",\"spc700EventThrough\":\"" + std::to_string(context.audio.eventCount()) + "\"";
       }
+      if(!capture.busScope() && cartridge.has.NECDSP && necdsp.revision == NECDSP::Revision::uPD7725 && necdsp.dsp1Firmware)
+        processorBoundary += ",\"dsp1PortRows\":\"" + std::to_string(context.dspRows) + "\"";
       context.writeText("boundaries.json", "{\"session\":\"" + context.session + "\",\"start\":" + context.startPosition +
         ",\"end\":" + context.endPosition + ",\"graphicsSession\":\"" + context.graphics.sessionId() + "\"" +
         processorBoundary + ",\"graphicsWindowFrames\":null}\n");
@@ -416,6 +434,24 @@ auto recordSa1Instruction(const SA1::Trace& trace) -> void {
   capture.end();
 }
 
+// A fixed row binds the pre-access DR/SR mode to the byte and its owning S-CPU instruction.
+auto captureDsp1Port(u32 address, u8 value, bool write, bool cpuAccess) -> void {
+  auto& capture = nall::GDB::server.capture;
+  std::array<u8, 25> row{};
+  auto put = [&](u32 offset, u64 word, u32 bytes) {
+    for(u32 i : range(bytes)) row[offset+i] = word >> (8*i);
+  };
+  put(0, cpu.captureClock, 8);
+  put(8, capture.instructionCount(), 8);
+  bool owned = cpuAccess && capture.pendingInstruction();
+  put(16, owned ? capture.instructionPC() : 0, 3);
+  put(19, address, 3);
+  row[22] = value; row[23] = necdsp.portStatus;
+  row[24] = necdsp.statusPort | write << 1 | owned << 2;
+  ++captureContext.dspRows;
+  captureContext.dspPorts.write(reinterpret_cast<char*>(row.data()), row.size());
+  if(!captureContext.dspPorts) capture.fail("dsp1-ports-write");
+}
 auto captureCheckerInput(u32 address, u8 value) -> u8 { return captureContext.checkerInput(address, value); }
 
 auto captureControllerInput(u8 port, u8 value) -> u8 { return captureContext.input(port, value); }

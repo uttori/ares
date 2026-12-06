@@ -224,6 +224,8 @@ public:
     ppu.outcome = 0;
     ppu.address[ppu.count] = address; ppu.value[ppu.count++] = value;
   }
+  // Valid only while the primary is collecting bytes for this instruction.
+  auto instructionPC() const -> uint32_t { return pendingPC; }
   auto pendingInstruction() const -> bool { return pending; }
   auto occupiedBytes() const -> uint64_t { return uint64_t(size) * sizeof(Chunk); }
   auto allocatedBytes() const -> uint64_t { return uint64_t(queue.size()) * sizeof(Chunk) + overheadBytes; }

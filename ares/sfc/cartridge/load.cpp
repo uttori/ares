@@ -402,6 +402,13 @@ auto Cartridge::loaduPD7725(Markup::Node node) -> void {
     for(u32 n : range(1024)) necdsp.dataROM[n] = fp->readl(2);
   }
 
+  // Identify the firmware actually loaded, including appended images and user-supplied replacements.
+  auto bytes = necdsp.firmware();
+  auto hash = Hash::SHA256({reinterpret_cast<const u8*>(bytes.data()), bytes.size()}).digest();
+  necdsp.dsp1Firmware = {};
+  if(hash == "91e87d11e1c30d172556bed2211cce2efa94ba595f58c5d264809ef4d363a97b"
+  || hash == "d789cb3c36b05c0b23b6c6f23be7aa37c6e78b6ee9ceac8d2d2aa9d8c4d35fa9") necdsp.dsp1Firmware = hash;
+
   if(auto memory = node["memory(type=RAM,content=Data,architecture=uPD7725)"]) {
     if(auto fp = pak->read("upd7725.data.ram")) {
       for(u32 n : range(256)) necdsp.dataRAM[n] = fp->readl(2);

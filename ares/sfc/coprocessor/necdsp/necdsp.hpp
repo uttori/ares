@@ -1,5 +1,9 @@
 struct NECDSP : uPD96050, Thread {
   Node::Object node;
+  // Debugger-only latches associate the resolved device port with the enclosing CPU/DMA transfer.
+  string dsp1Firmware;
+  bool tracePorts = false, portObserved = false, statusPort = false;
+  u8 portStatus = 0;
   n32 Frequency = 0;
 
   struct Debugger {
