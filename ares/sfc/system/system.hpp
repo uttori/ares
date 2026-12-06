@@ -52,6 +52,7 @@ auto Region::NTSC() -> bool { return system.region() == System::Region::NTSC; }
 auto Region::PAL() -> bool { return system.region() == System::Region::PAL; }
 
 // Private capture context entry points; all calls belong to the emulation thread.
-auto captureDsp1Port(u32 address, u8 value, bool write, bool cpuAccess) -> void;
+auto captureCpuMailbox(u32 address, u8 value, u8 status, bool statusPort, bool write, bool cpuAccess) -> void;
+auto captureArmMailbox(u32 pc, u32 address, u8 value, u8 status, bool write) -> void;
 auto captureCheckerInput(u32 address, u8 value) -> u8;
 auto captureControllerInput(u8 port, u8 value) -> u8;

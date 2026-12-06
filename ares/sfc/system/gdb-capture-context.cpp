@@ -31,6 +31,8 @@ struct CaptureContext {
     std::string dsp;
     if(includeDsp && cartridge.has.NECDSP && necdsp.revision == NECDSP::Revision::uPD7725 && necdsp.dsp1Firmware)
       dsp = ",\"dsp1Firmware\":\"" + std::string(necdsp.dsp1Firmware.data()) + "\"";
+    if(includeDsp && cartridge.has.ARMDSP)
+      dsp = ",\"st018Firmware\":\"" + std::string(armdsp.firmwareHash.data()) + "\"";
     return std::string("{\"region\":\"") + (Region::PAL() ? "PAL" : "NTSC") +
       "\",\"accuratePpu\":" + (ppu.accurate ? "true" : "false") + checker + dsp + "}";
   }
@@ -83,7 +85,7 @@ struct CaptureContext {
       cartridgeCaptureEpoch = 0;
       recording = false;
       nall::GDB::server.capture.fail("context-incomplete");
-      necdsp.tracePorts = false; dspPorts.close(); inputs.close(); checkerInputs.close(); milestones.close();
+      necdsp.tracePorts = armdsp.tracePorts = false; dspPorts.close(); inputs.close(); checkerInputs.close(); milestones.close();
     }
   }
   // Called before reportPC acknowledges a CPU boundary, including WAI/STP idle.
@@ -172,7 +174,7 @@ struct CaptureContext {
       graphicsFile.command(graphics, "abort:" + graphics.sessionId(), true);
       graphicsFile = {};
     }
-    necdsp.tracePorts = false; dspPorts.close(); inputs.close(); checkerInputs.close(); milestones.close(); replayInputs.close(); replayChecker.close();
+    necdsp.tracePorts = armdsp.tracePorts = false; dspPorts.close(); inputs.close(); checkerInputs.close(); milestones.close(); replayInputs.close(); replayChecker.close();
     if(ppu.implementation && ppu.screen()) ppu.screen()->setCaptureMarker({});
     prepared = recording = stopping = replaying = false;
   }
@@ -284,11 +286,13 @@ auto captureContextCommand(const string& request) -> string {
       context.screenshot("7374617274");
       context.nextScreenshot = cpu.captureClock + 300 * context.frameClocks();
       if(!capture.busScope()) {
-        if(cartridge.has.NECDSP && necdsp.revision == NECDSP::Revision::uPD7725 && necdsp.dsp1Firmware) {
-          context.dspPorts.open(context.path("dsp1-ports.bin"), std::ios::binary);
-          if(!context.dspPorts) throw std::runtime_error("dsp1-ports-open");
+        const bool dsp1 = cartridge.has.NECDSP && necdsp.revision == NECDSP::Revision::uPD7725 && necdsp.dsp1Firmware;
+        if(dsp1 || cartridge.has.ARMDSP) {
+          context.dspPorts.open(context.path(dsp1 ? "dsp1-ports.bin" : "st018-ports.bin"), std::ios::binary);
+          if(!context.dspPorts) throw std::runtime_error("cartridge-ports-open");
           context.dspRows = 0;
-          necdsp.tracePorts = true;
+          necdsp.tracePorts = dsp1;
+          armdsp.tracePorts = cartridge.has.ARMDSP;
         }
         auto clocks = capture.clockRatio(); context.graphics.clockRate(clocks.first, clocks.second);
         auto identity = nall::split(context.identity.c_str(), "\n");
@@ -335,10 +339,10 @@ auto captureContextCommand(const string& request) -> string {
         smp.captureEpoch = 0; smp.upload.reset();
         if(context.audio.active()) context.audioFile.command(context.audio, "stop:" + context.audio.sessionId(), true);
         if(context.processor.active()) context.processorFile.command(context.processor, "stop:" + context.processor.sessionId(), true);
-        necdsp.tracePorts = false;
+        necdsp.tracePorts = armdsp.tracePorts = false;
         if(context.dspPorts.is_open()) {
           context.dspPorts.close();
-          if(!context.dspPorts) throw std::runtime_error("dsp1-ports-close");
+          if(!context.dspPorts) throw std::runtime_error("cartridge-ports-close");
         }
         context.endClock = cpu.captureClock;
         context.endPosition = context.position();
@@ -370,6 +374,8 @@ auto captureContextCommand(const string& request) -> string {
       }
       if(!capture.busScope() && cartridge.has.NECDSP && necdsp.revision == NECDSP::Revision::uPD7725 && necdsp.dsp1Firmware)
         processorBoundary += ",\"dsp1PortRows\":\"" + std::to_string(context.dspRows) + "\"";
+      if(!capture.busScope() && cartridge.has.ARMDSP)
+        processorBoundary += ",\"st018PortRows\":\"" + std::to_string(context.dspRows) + "\"";
       context.writeText("boundaries.json", "{\"session\":\"" + context.session + "\",\"start\":" + context.startPosition +
         ",\"end\":" + context.endPosition + ",\"graphicsSession\":\"" + context.graphics.sessionId() + "\"" +
         processorBoundary + ",\"graphicsWindowFrames\":null}\n");
@@ -434,23 +440,34 @@ auto recordSa1Instruction(const SA1::Trace& trace) -> void {
   capture.end();
 }
 
-// A fixed row binds the pre-access DR/SR mode to the byte and its owning S-CPU instruction.
-auto captureDsp1Port(u32 address, u8 value, bool write, bool cpuAccess) -> void {
+// ARM addresses need all 32 bits. Preserve the original 24-bit DSP-1 row layout.
+static auto captureMailbox(u32 pc, u32 address, u8 value, u8 status, u8 flags) -> void {
   auto& capture = nall::GDB::server.capture;
-  std::array<u8, 25> row{};
+  std::array<u8, 27> row{};
+  u32 width = armdsp.tracePorts ? 4 : 3;
   auto put = [&](u32 offset, u64 word, u32 bytes) {
     for(u32 i : range(bytes)) row[offset+i] = word >> (8*i);
   };
   put(0, cpu.captureClock, 8);
   put(8, capture.instructionCount(), 8);
-  bool owned = cpuAccess && capture.pendingInstruction();
-  put(16, owned ? capture.instructionPC() : 0, 3);
-  put(19, address, 3);
-  row[22] = value; row[23] = necdsp.portStatus;
-  row[24] = necdsp.statusPort | write << 1 | owned << 2;
+  put(16, pc, width);
+  put(16 + width, address, width);
+  u32 tail = 16 + width * 2;
+  row[tail] = value; row[tail+1] = status; row[tail+2] = flags;
   ++captureContext.dspRows;
-  captureContext.dspPorts.write(reinterpret_cast<char*>(row.data()), row.size());
-  if(!captureContext.dspPorts) capture.fail("dsp1-ports-write");
+  captureContext.dspPorts.write(reinterpret_cast<char*>(row.data()), tail+3);
+  if(!captureContext.dspPorts) capture.fail("cartridge-ports-write");
+}
+
+auto captureCpuMailbox(u32 address, u8 value, u8 status, bool statusPort, bool write, bool cpuAccess) -> void {
+  auto& capture = nall::GDB::server.capture;
+  bool owned = cpuAccess && capture.pendingInstruction();
+  captureMailbox(owned ? capture.instructionPC() : 0, address, value, status, statusPort | write << 1 | owned << 2);
+}
+
+// Device transfers share the S-CPU clock and ordinal but never claim its instruction as their owner.
+auto captureArmMailbox(u32 pc, u32 address, u8 value, u8 status, bool write) -> void {
+  captureMailbox(pc, address, value, status, 8 | write << 1);
 }
 auto captureCheckerInput(u32 address, u8 value) -> u8 { return captureContext.checkerInput(address, value); }
 

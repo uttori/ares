@@ -1,5 +1,6 @@
 auto CPU::captureBusReady() -> void {
   if(necdsp.tracePorts) necdsp.portObserved = false;
+  if(armdsp.tracePorts) armdsp.portObserved = false;
   auto& capture = nall::GDB::server.capture.busTarget();
   // Keep disabled and instruction-only capture out of the per-access PPU path.
   if(!capture.busActive()) return;
@@ -16,8 +17,12 @@ auto CPU::captureBusReady() -> void {
 
 auto CPU::captureBus(n24 address, n8 data, bool write, u8 phase, u8 channel) -> void {
   if(necdsp.tracePorts && necdsp.portObserved) {
-    captureDsp1Port(address, data, write, phase == 0);
+    captureCpuMailbox(address, data, necdsp.portStatus, necdsp.statusPort, write, phase == 0);
     necdsp.portObserved = false;
+  }
+  if(armdsp.tracePorts && armdsp.portObserved) {
+    captureCpuMailbox(address, data, armdsp.portStatus, false, write, phase == 0);
+    armdsp.portObserved = false;
   }
   auto& capture = nall::GDB::server.capture.busTarget();
   if(!capture.busActive()) return;

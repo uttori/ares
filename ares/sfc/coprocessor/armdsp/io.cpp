@@ -7,6 +7,10 @@ auto ARMDSP::read(n24 address, n8) -> n8 {
 
   n8 data = 0x00;
   address &= 0xff06;
+  if(tracePorts && address != 0x3806) {
+    portObserved = true;
+    portStatus = bridge.status();
+  }
 
   if(address == 0x3800) {
     if(bridge.armtocpu.ready) {
@@ -30,6 +34,10 @@ auto ARMDSP::write(n24 address, n8 data) -> void {
   cpu.synchronize(*this);
 
   address &= 0xff06;
+  if(tracePorts && address != 0x3806) {
+    portObserved = true;
+    portStatus = bridge.status();
+  }
 
   if(address == 0x3802) {
     bridge.cputoarm.ready = true;

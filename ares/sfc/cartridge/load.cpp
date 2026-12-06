@@ -323,6 +323,10 @@ auto Cartridge::loadARMDSP(Markup::Node node) -> void {
     for(u32 n : range(32 * 1024)) armdsp.dataROM[n] = fp->read();
   }
 
+  // Identify the program/data pair actually loaded by this cartridge.
+  auto bytes = armdsp.firmware();
+  armdsp.firmwareHash = Hash::SHA256({reinterpret_cast<const u8*>(bytes.data()), bytes.size()}).digest();
+
   if(auto fp = pak->read("arm6.data.ram")) {
     for(u32 n : range(16 * 1024)) armdsp.programRAM[n] = fp->read();
   }
