@@ -7,7 +7,8 @@ struct CaptureContext {
   std::filesystem::path directory;
   std::ofstream inputs, milestones;
   std::ifstream replayInputs, replayChecker;
-  std::ofstream checkerInputs, dspPorts;
+  std::ofstream checkerInputs, dspPorts, assets;
+  u64 assetRows = 0;
   ares_capture::Capture audio;
   ares_capture::FileCapture audioFile;
   ares_capture::Capture processor;
@@ -85,7 +86,7 @@ struct CaptureContext {
       cartridgeCaptureEpoch = 0;
       recording = false;
       nall::GDB::server.capture.fail("context-incomplete");
-      necdsp.tracePorts = armdsp.tracePorts = false; dspPorts.close(); inputs.close(); checkerInputs.close(); milestones.close();
+      necdsp.tracePorts = armdsp.tracePorts = false; assets.close(); dspPorts.close(); inputs.close(); checkerInputs.close(); milestones.close();
     }
   }
   // Called before reportPC acknowledges a CPU boundary, including WAI/STP idle.
@@ -174,7 +175,7 @@ struct CaptureContext {
       graphicsFile.command(graphics, "abort:" + graphics.sessionId(), true);
       graphicsFile = {};
     }
-    necdsp.tracePorts = armdsp.tracePorts = false; dspPorts.close(); inputs.close(); checkerInputs.close(); milestones.close(); replayInputs.close(); replayChecker.close();
+    necdsp.tracePorts = armdsp.tracePorts = false; assets.close(); dspPorts.close(); inputs.close(); checkerInputs.close(); milestones.close(); replayInputs.close(); replayChecker.close();
     if(ppu.implementation && ppu.screen()) ppu.screen()->setCaptureMarker({});
     prepared = recording = stopping = replaying = false;
   }
@@ -286,6 +287,9 @@ auto captureContextCommand(const string& request) -> string {
       context.screenshot("7374617274");
       context.nextScreenshot = cpu.captureClock + 300 * context.frameClocks();
       if(!capture.busScope()) {
+        context.assets.open(context.path("device-assets.bin"), std::ios::binary);
+        if(!context.assets) throw std::runtime_error("device-assets-open");
+        context.assetRows = 0;
         const bool dsp1 = cartridge.has.NECDSP && necdsp.revision == NECDSP::Revision::uPD7725 && necdsp.dsp1Firmware;
         if(dsp1 || cartridge.has.ARMDSP) {
           context.dspPorts.open(context.path(dsp1 ? "dsp1-ports.bin" : "st018-ports.bin"), std::ios::binary);
@@ -340,6 +344,10 @@ auto captureContextCommand(const string& request) -> string {
         if(context.audio.active()) context.audioFile.command(context.audio, "stop:" + context.audio.sessionId(), true);
         if(context.processor.active()) context.processorFile.command(context.processor, "stop:" + context.processor.sessionId(), true);
         necdsp.tracePorts = armdsp.tracePorts = false;
+        if(context.assets.is_open()) {
+          context.assets.close();
+          if(!context.assets) throw std::runtime_error("device-assets-close");
+        }
         if(context.dspPorts.is_open()) {
           context.dspPorts.close();
           if(!context.dspPorts) throw std::runtime_error("cartridge-ports-close");
@@ -376,6 +384,8 @@ auto captureContextCommand(const string& request) -> string {
         processorBoundary += ",\"dsp1PortRows\":\"" + std::to_string(context.dspRows) + "\"";
       if(!capture.busScope() && cartridge.has.ARMDSP)
         processorBoundary += ",\"st018PortRows\":\"" + std::to_string(context.dspRows) + "\"";
+      if(!capture.busScope())
+        processorBoundary += ",\"deviceAssetRows\":\"" + std::to_string(context.assetRows) + "\"";
       context.writeText("boundaries.json", "{\"session\":\"" + context.session + "\",\"start\":" + context.startPosition +
         ",\"end\":" + context.endPosition + ",\"graphicsSession\":\"" + context.graphics.sessionId() + "\"" +
         processorBoundary + ",\"graphicsWindowFrames\":null}\n");
@@ -438,6 +448,20 @@ auto recordSa1Instruction(const SA1::Trace& trace) -> void {
   capture.mapping = trace.mapping;
   for(unsigned i = 0; i < trace.count; ++i) capture.fetchMapped(trace.bytes[i], trace.origins[i]);
   capture.end();
+}
+
+auto captureAsset(AssetEvent kind, u32 a, u32 b, u32 c, u32 d) -> void {
+  auto& capture = nall::GDB::server.capture;
+  std::array<u8, 33> row{};
+  auto put = [&](unsigned at, u64 value, unsigned size) {
+    for(unsigned i : range(size)) row[at+i] = value >> (8*i);
+  };
+  put(0, cpu.captureClock, 8); put(8, capture.instructionCount(), 8);
+  row[16] = u8(kind);
+  put(17, a, 4); put(21, b, 4); put(25, c, 4); put(29, d, 4);
+  ++captureContext.assetRows;
+  captureContext.assets.write(reinterpret_cast<const char*>(row.data()), row.size());
+  if(!captureContext.assets) capture.fail("device-assets-write");
 }
 
 // ARM addresses need all 32 bits. Preserve the original 24-bit DSP-1 row layout.

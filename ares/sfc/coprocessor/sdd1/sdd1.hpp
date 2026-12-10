@@ -8,7 +8,7 @@ struct SDD1 {
   auto dmaRead(n24 address, n8 data) -> n8;
   auto dmaWrite(n24 address, n8 data) -> void;
 
-  auto mmcRead(n24 address) -> n8;
+  auto mmcRead(n24 address, bool compressed = false) -> n8;
 
   auto mcuRead(n24 address, n8 data) -> n8;
   auto mcuWrite(n24 address, n8 data) -> void;

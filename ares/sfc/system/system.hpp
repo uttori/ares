@@ -52,6 +52,9 @@ auto Region::NTSC() -> bool { return system.region() == System::Region::NTSC; }
 auto Region::PAL() -> bool { return system.region() == System::Region::PAL; }
 
 // Private capture context entry points; all calls belong to the emulation thread.
+// Device rows use the primary SNES clock and instruction ordinal. Payloads are four little-endian words.
+enum class AssetEvent : u8 { Sdd1Begin = 1, SpcTable, TableByte, SpcBegin, Input, Output, Destination, KeyOn, Loop, BrrPair };
+auto captureAsset(AssetEvent kind, u32 a, u32 b, u32 c, u32 d) -> void;
 auto captureCpuMailbox(u32 address, u8 value, u8 status, bool statusPort, bool write, bool cpuAccess) -> void;
 auto captureArmMailbox(u32 pc, u32 address, u8 value, u8 status, bool write) -> void;
 auto captureCheckerInput(u32 address, u8 value) -> u8;

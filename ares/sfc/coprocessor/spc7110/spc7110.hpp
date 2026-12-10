@@ -31,7 +31,7 @@ struct SPC7110 : Thread {
   auto deinterleave4bpp(u32 length) -> void;
 
   //data.cpp
-  auto dataromRead(n24 address) -> n8;
+  auto dataromRead(n24 address, bool compressed = false, bool table = false) -> n8;
 
   auto dataOffset() -> n24;
   auto dataAdjust() -> n16;

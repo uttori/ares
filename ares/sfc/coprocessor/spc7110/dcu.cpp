@@ -5,16 +5,19 @@ auto SPC7110::dcuLoadAddress() -> void {
   n24 index = r4804 << 2;
 
   n24 address = table + index;
-  dcuMode     = dataromRead(address + 0);
-  dcuAddress  = dataromRead(address + 1) << 16;
-  dcuAddress |= dataromRead(address + 2) <<  8;
-  dcuAddress |= dataromRead(address + 3) <<  0;
+  if(smp.upload) captureAsset(AssetEvent::SpcTable, table, r4804, 0, 0);
+  dcuMode     = dataromRead(address + 0, false, true);
+  dcuAddress  = dataromRead(address + 1, false, true) << 16;
+  dcuAddress |= dataromRead(address + 2, false, true) <<  8;
+  dcuAddress |= dataromRead(address + 3, false, true) <<  0;
 }
 
 auto SPC7110::dcuBeginTransfer() -> void {
   if(dcuMode == 3) return;  //invalid mode
 
   addClocks(20);
+  if(smp.upload) captureAsset(AssetEvent::SpcBegin, dcuAddress, dcuMode,
+    r480b & 2 ? r4805 | r4806 << 8 : 0, r480b & 1 ? u32(r4807) : 1);
   decompressor->initialize(dcuMode, dcuAddress);
   decompressor->decode();
 
@@ -52,6 +55,7 @@ auto SPC7110::dcuRead() -> n8 {
   }
 
   n8 data = dcuTile[dcuOffset++];
+  if(smp.upload) smp.upload->decompressed = 2;
   dcuOffset &= 8 * decompressor->bpp - 1;
   return data;
 }

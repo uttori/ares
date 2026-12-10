@@ -13,11 +13,11 @@ auto SDD1::Decompressor::IM::getCodeWord(n8 codeLength) -> n8 {
   n8 codeWord;
   n8 compCount;
 
-  codeWord = sdd1.mmcRead(offset) << bitCount;
+  codeWord = sdd1.mmcRead(offset, true) << bitCount;
   bitCount++;
 
   if(codeWord & 0x80) {
-    codeWord |= sdd1.mmcRead(offset + 1) >> (9 - bitCount);
+    codeWord |= sdd1.mmcRead(offset + 1, true) >> (9 - bitCount);
     bitCount += codeLength;
   }
 
@@ -179,8 +179,8 @@ auto SDD1::Decompressor::PEM::getBit(n8 context) -> n8 {
 //context model
 
 auto SDD1::Decompressor::CM::init(n32 offset) -> void {
-  bitplanesInfo = sdd1.mmcRead(offset) & 0xc0;
-  contextBitsInfo = sdd1.mmcRead(offset) & 0x30;
+  bitplanesInfo = sdd1.mmcRead(offset, true) & 0xc0;
+  contextBitsInfo = sdd1.mmcRead(offset, true) & 0x30;
   bitNumber = 0;
   for(auto n : range(8)) previousBitplaneBits[n] = 0;
   switch(bitplanesInfo) {
@@ -227,7 +227,7 @@ auto SDD1::Decompressor::CM::getBit() -> n8 {
 //output logic
 
 auto SDD1::Decompressor::OL::init(n32 offset) -> void {
-  bitplanesInfo = sdd1.mmcRead(offset) & 0xc0;
+  bitplanesInfo = sdd1.mmcRead(offset, true) & 0xc0;
   r0 = 0x01;
 }
 

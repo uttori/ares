@@ -1,4 +1,5 @@
 auto CPU::captureBusReady() -> void {
+  if(smp.upload) smp.upload->decompressed = 0;
   if(necdsp.tracePorts) necdsp.portObserved = false;
   if(armdsp.tracePorts) armdsp.portObserved = false;
   auto& capture = nall::GDB::server.capture.busTarget();
@@ -16,6 +17,11 @@ auto CPU::captureBusReady() -> void {
 }
 
 auto CPU::captureBus(n24 address, n8 data, bool write, u8 phase, u8 channel) -> void {
+  if(!write && smp.upload && smp.upload->decompressed) {
+    auto& primary = nall::GDB::server.capture;
+    u32 owner = phase == 0 && primary.pendingInstruction() ? primary.instructionPC() : UINT32_MAX;
+    captureAsset(AssetEvent::Output, smp.upload->decompressed, address, data, owner);
+  }
   if(necdsp.tracePorts && necdsp.portObserved) {
     captureCpuMailbox(address, data, necdsp.portStatus, necdsp.statusPort, write, phase == 0);
     necdsp.portObserved = false;

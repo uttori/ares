@@ -15,6 +15,10 @@ inline auto DSP::voiceOutput(Voice& v, n1 channel) -> void {
 
 auto DSP::voice1(Voice& v) -> void {
   brr._address = (brr._bank << 8) + (brr._source << 2);
+  if(smp.upload) {
+    smp.upload->dirSource = brr._source;
+    smp.upload->directorySeen = true;
+  }
   brr._source = v.source;
 }
 
@@ -24,6 +28,11 @@ auto DSP::voice2(Voice& v) -> void {
   if(!v.keyonDelay) address += 2;
   brr._nextAddress.byte(0) = apuram[address++];
   brr._nextAddress.byte(1) = apuram[address++];
+  if(smp.upload) {
+    smp.upload->pointerEntry = n16(address - 2);
+    smp.upload->pointerSource = smp.upload->dirSource;
+    smp.upload->pointerSeen = smp.upload->directorySeen;
+  }
   latch.adsr0 = v.adsr0;
 
   //read pitch, spread over two clocks
@@ -55,6 +64,12 @@ auto DSP::voice3c(Voice& v) -> void {
   if(v.keyonDelay) {
     //get ready to start BRR decoding on next sample
     if(v.keyonDelay == 5) {
+      if(smp.upload) {
+        // Only publish directory pointers consumed by the voice; most directory polls are speculative.
+        smp.upload->keyedVoices[v.index >> 4] = smp.upload->pointerSeen;
+        if(smp.upload->pointerSeen) captureAsset(AssetEvent::KeyOn, v.index >> 4,
+          smp.upload->pointerEntry, smp.upload->pointerSource, brr._nextAddress);
+      }
       v.brrAddress = brr._nextAddress;
       v.brrOffset = 1;
       v.bufferOffset = 0;
@@ -119,6 +134,9 @@ auto DSP::voice4(Voice& v) -> void {
       //start decoding next BRR block
       v.brrAddress = n16(v.brrAddress + 9);
       if(brr._header.bit(0)) {
+        if(smp.upload && smp.upload->pointerSeen && smp.upload->keyedVoices[v.index >> 4])
+          captureAsset(AssetEvent::Loop, v.index >> 4, smp.upload->pointerEntry,
+            smp.upload->pointerSource, brr._nextAddress);
         v.brrAddress = brr._nextAddress;
         v._looped = 1;
       }

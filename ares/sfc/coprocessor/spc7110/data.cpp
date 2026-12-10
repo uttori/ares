@@ -1,9 +1,16 @@
-auto SPC7110::dataromRead(n24 address) -> n8 {
+auto SPC7110::dataromRead(n24 address, bool compressed, bool table) -> n8 {
   n24 size = 1 << (r4834 & 3);  //size in MB
   n24 mask = 0x100000 * size - 1;
   n24 offset = address & mask;
-  if((r4834 & 3) != 3 && (address & 0x400000)) return 0x00;
-  return drom.read(Bus::mirror(offset, drom.size()));
+  bool mapped = (r4834 & 3) == 3 || !(address & 0x400000);
+  u32 backing = mapped ? Bus::mirror(offset, drom.size()) : 0;
+  n8 data = mapped ? drom.read(backing) : n8(0);
+  if(smp.upload && (compressed || table)) {
+    // The cartridge image stores the program ROM before the data ROM. Unmapped zero has no file offset.
+    captureAsset(table ? AssetEvent::TableByte : AssetEvent::Input, 2,
+      mapped ? prom.size() + backing : UINT32_MAX, data, address);
+  }
+  return data;
 }
 
 auto SPC7110::dataOffset() -> n24 { return r4811 | r4812 << 8 | r4813 << 16; }
