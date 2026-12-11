@@ -4,11 +4,23 @@ struct System : Object {
 
   auto game() -> string { if(_game) return _game(); return {}; }
   auto run() -> void { if(_run) return _run(); }
-  auto power(bool reset = false) -> void { if(_power) return _power(reset); }
+  auto power(bool reset = false) -> void {
+    if(!_power) return;
+    if(reset && _captureDiscontinuity) _captureDiscontinuity();
+    return _power(reset);
+  }
   auto save() -> void { if(_save) return _save(); }
   auto unload() -> void { if(_unload) return _unload(); }
   auto serialize(bool synchronize = true) -> serializer { if(_serialize) return _serialize(synchronize); return {}; }
-  auto unserialize(serializer& s) -> bool { if(_unserialize) return _unserialize(s); return false; }
+  auto unserialize(serializer& s) -> bool {
+    if(!_unserialize) return false;
+    // A restore can replace the active scheduler clocks before the next video callback.
+    if(_captureDiscontinuity) _captureDiscontinuity();
+    return _unserialize(s);
+  }
+
+  // The frontend clears this before releasing the selected screen or unloading the system.
+  auto setCaptureDiscontinuity(void (*callback)()) -> void { _captureDiscontinuity = callback; }
 
   auto setGame(std::function<string ()> game) -> void { _game = game; }
   auto setRun(std::function<void ()> run) -> void { _run = run; }
@@ -26,4 +38,5 @@ protected:
   std::function<void ()> _unload;
   std::function<serializer (bool)> _serialize;
   std::function<bool (serializer&)> _unserialize;
+  void (*_captureDiscontinuity)() = nullptr;
 };

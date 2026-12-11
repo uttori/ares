@@ -117,7 +117,7 @@ auto VDP::frame() -> void {
     screen->setViewport(x, y * yScale, width, height * yScale);
   }
 
-  screen->frame();
+  screen->frame(scheduler.frameTiming());
   scheduler.exit(Event::Frame);
 }
 

@@ -18,6 +18,8 @@ struct Scheduler {
   auto uniqueID() const -> u32;
   auto minimum() const -> u64;
   auto maximum() const -> u64;
+  // End of the picture on the active emulated thread, independent of clock rebases.
+  auto frameTiming() const -> Core::Video::Screen::FrameTiming;
 
   auto append(Thread& thread) -> bool;
   auto remove(Thread& thread) -> void;
@@ -39,6 +41,8 @@ private:
   Mode _mode = Mode::Run;
   Event _event = Event::Step;
   std::vector<Thread*> _threads;
+  u64 _elapsedTicks = 0;
+  u64 _elapsedRemainder = 0;
   bool _synchronize = false;
 
   friend struct Thread;

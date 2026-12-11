@@ -96,7 +96,7 @@ auto LSPC::main() -> void {
 
 auto LSPC::frame() -> void {
   screen->setViewport(0, 0, 320, 256);
-  screen->frame();
+  screen->frame(scheduler.frameTiming());
   scheduler.exit(Event::Frame);
 }
 

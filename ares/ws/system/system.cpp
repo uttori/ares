@@ -211,6 +211,7 @@ auto System::unload() -> void {
 }
 
 auto System::power(bool reset) -> void {
+  if(reset && ppu.screen) ppu.screen->captureDiscontinuity();
   for(auto& setting : node->find<Node::Setting::Setting>()) setting->setLatch();
 
   bus.power();

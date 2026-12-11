@@ -265,7 +265,7 @@ auto PPU::main() -> void {
 
 auto PPU::frame() -> void {
   system.controls.poll();
-  screen->frame();
+  screen->frame(scheduler.frameTiming());
   scheduler.exit(Event::Frame);
 }
 

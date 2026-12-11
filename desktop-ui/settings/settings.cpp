@@ -12,6 +12,9 @@
 #include "developer.cpp"
 #include "importexport.cpp"
 #include "home.cpp"
+#if defined(ARES_ENABLE_RECORDING)
+#include "recording.cpp"
+#endif
 
 Settings settings;
 namespace Instances { Instance<SettingsWindow> settingsWindow; }
@@ -117,6 +120,25 @@ auto Settings::process(bool load) -> void {
   bind(boolean, "Audio/Mute", audio.mute);
   bind(real,    "Audio/Volume", audio.volume);
   bind(real,    "Audio/Balance", audio.balance);
+
+  #if defined(ARES_ENABLE_RECORDING)
+  bind(string, "Recording/Format", recording.format);
+  bind(string, "Recording/MP4/VideoKbps", recording.mp4.videoKbps);
+  bind(string, "Recording/MP4/AudioKbps", recording.mp4.audioKbps);
+  bind(string, "Recording/MP4/AudioHz", recording.mp4.audioHz);
+  bind(string, "Recording/MP4/Profile", recording.mp4.profile);
+  bind(string, "Recording/MP4/KeyframeFrames", recording.mp4.keyframeFrames);
+  bind(string, "Recording/MP4/FrameReordering", recording.mp4.frameReordering);
+  bind(string, "Recording/MP4/FastStart", recording.mp4.fastStart);
+  #if defined(ARES_MP4_FFMPEG)
+  bind(string, "Recording/MP4/FFmpeg/CRF", recording.mp4.crf);
+  bind(string, "Recording/MP4/FFmpeg/Preset", recording.mp4.preset);
+  #endif
+  #if defined(ARES_MP4_MEDIA_FOUNDATION)
+  bind(string, "Recording/MP4/MediaFoundation/Quality", recording.mp4.quality);
+  bind(string, "Recording/MP4/MediaFoundation/QualityVsSpeed", recording.mp4.qualityVsSpeed);
+  #endif
+  #endif
 
   bind(string,  "Input/Defocus", input.defocus);
   bind(string,  "Input/DigitalToAnalog", input.digitalToAnalog);
@@ -303,6 +325,9 @@ auto SettingsWindow::initialize() -> void {
 
   panelList.append(ListViewItem().setText("Video").setIcon(Icon::Device::Display));
   panelList.append(ListViewItem().setText("Audio").setIcon(Icon::Device::Speaker));
+  #if defined(ARES_ENABLE_RECORDING)
+  panelList.append(ListViewItem().setText("Recording").setIcon(Icon::Device::Display));
+  #endif
   panelList.append(ListViewItem().setText("Input").setIcon(Icon::Device::Joypad));
   panelList.append(ListViewItem().setText("Hotkeys").setIcon(Icon::Device::Keyboard));
   panelList.append(ListViewItem().setText("Emulators").setIcon(Icon::Place::Server));
@@ -317,6 +342,9 @@ auto SettingsWindow::initialize() -> void {
 
   panelContainer.append(videoSettings, Size{~0, ~0});
   panelContainer.append(audioSettings, Size{~0, ~0});
+  #if defined(ARES_ENABLE_RECORDING)
+  panelContainer.append(recordingSettings, Size{~0, ~0});
+  #endif
   panelContainer.append(inputSettings, Size{~0, ~0});
   panelContainer.append(hotkeySettings, Size{~0, ~0});
   panelContainer.append(emulatorSettings, Size{~0, ~0});
@@ -330,6 +358,9 @@ auto SettingsWindow::initialize() -> void {
 
   videoSettings.construct();
   audioSettings.construct();
+  #if defined(ARES_ENABLE_RECORDING)
+  recordingSettings.construct();
+  #endif
   inputSettings.construct();
   hotkeySettings.construct();
   emulatorSettings.construct();
@@ -369,6 +400,9 @@ auto SettingsWindow::show(const string& panel) -> void {
 auto SettingsWindow::eventChange() -> void {
   videoSettings.setVisible(false);
   audioSettings.setVisible(false);
+  #if defined(ARES_ENABLE_RECORDING)
+  recordingSettings.setVisible(false);
+  #endif
   inputSettings.setVisible(false);
   hotkeySettings.setVisible(false);
   emulatorSettings.setVisible(false);
@@ -384,6 +418,9 @@ auto SettingsWindow::eventChange() -> void {
   if(auto item = panelList.selected()) {
     if(item.text() == "Video"    ) found = true, videoSettings.setVisible();
     if(item.text() == "Audio"    ) found = true, audioSettings.setVisible();
+    #if defined(ARES_ENABLE_RECORDING)
+    if(item.text() == "Recording") found = true, recordingSettings.setVisible(), recordingSettings.refresh();
+    #endif
     if(item.text() == "Input"    ) found = true, inputSettings.setVisible();
     if(item.text() == "Hotkeys"  ) found = true, hotkeySettings.setVisible();
     if(item.text() == "Emulators") found = true, emulatorSettings.setVisible();

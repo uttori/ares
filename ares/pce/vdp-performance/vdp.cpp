@@ -104,7 +104,7 @@ auto VDP::main() -> void {
   if(++io.vcounter >= 262 + vce.io.extraLine) {
     io.vcounter = 0;
     screen->setViewport(0, 16, screen->width(), 242);
-    screen->frame();
+  screen->frame(scheduler.frameTiming());
     scheduler.exit(Event::Frame);
   }
 }

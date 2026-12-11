@@ -8,9 +8,17 @@ VI vi;
 #include "serialization.cpp"
 
 auto VI::step(u32 clocks) -> void {
+  elapsedVideoClocks += clocks;
   auto scaled = (u64)clocks * system.frequency() + clockFraction;
   Thread::clock += scaled / system.videoFrequency();
   clockFraction = scaled % system.videoFrequency();
+}
+
+auto VI::captureTiming() const -> Core::Video::Screen::FrameTiming {
+  // Use the programmed average field length for metadata. The elapsed clock
+  // still measures each individual field, including line-length adjustments.
+  auto nominalTicks = (u32(io.halfLinesPerField) + 1) * (u32(io.quarterLineDuration) + 1) / 2;
+  return {elapsedVideoClocks, system.videoFrequency(), max(1u, nominalTicks), true};
 }
 
 auto VI::load(Node::Object parent) -> void {
@@ -93,7 +101,8 @@ auto VI::main() -> void {
         }
         #endif
         refreshed = true;
-        screen->frame();
+        // Both renderers sample the field starting at this VI boundary.
+        screen->frame(captureTiming());
         ri.checkRefresh();
       }
 
@@ -122,13 +131,13 @@ auto VI::main() -> void {
         lineDuration = io.hsyncLeap[io.leapPattern.bit(io.leapCounter)];      
       step(lineDuration);
     } else {
-      // Arbitrarily call screen->frame() every once in a while to keep the UI responsive.
-      // We do that every 200 simulated lines of 0x800 quarter-clocks. This is just arbitrary,
-      // the real VI is not clocking at all when inactive.
+      // Yield periodically while the VI is inactive so the UI stays responsive.
       io.vcounter = 0;
       if(++inactiveCounter >= 200) {
         inactiveCounter = 0;
         refreshed = true;
+        // Presentation retains its last image. Keep that image and live audio on the movie timeline.
+        screen->repeatCaptureFrame(captureTiming());
       }
       step(0x800);
     }
@@ -172,6 +181,8 @@ auto VI::refresh() -> void {
   u32 hscan_stop  = hscan_start + hscan_len;
   u32 vscan_stop  = vscan_start + vscan_len;
   screen->setViewport(0, 0, hscan_len, vscan_len);
+  // A failed Vulkan initialization can leave the screen allocated at the requested GPU upscale.
+  auto canvasPitch = screen->canvasWidth();
 
   i32 dy0 = vi.io.vstart;
   i32 dy1 = vi.io.vend;   if (dy1 < dy0) dy1 = vscan_stop;
@@ -194,7 +205,7 @@ auto VI::refresh() -> void {
     for(i32 dy = dy0; dy < dy1; dy++) {
       if(!io.serrate || (dy & 1) == !io.field) {
         u32 address = vi.io.dramAddress + (y0 >> 11) * pitch * 2;
-        auto line = screen->pixels(1).data() + (dy - vscan_start) * hscan_len;
+        auto line = screen->pixels(1).data() + (dy - vscan_start) * canvasPitch;
         u32 x0 = vi.io.xsubpixel + vi.io.xscale * (dx0 - vi.io.hstart);
         for(i32 dx = dx0; dx < dx1; dx++) {
           u16 data = rdram.ram.read<Half>(address + (x0 >> 10) * 2, RBusDevice::VI_DMA);
@@ -212,7 +223,7 @@ auto VI::refresh() -> void {
     for(i32 dy = dy0; dy < dy1; dy++) {
       if(!io.serrate || (dy & 1) == !io.field) {
         u32 address = vi.io.dramAddress + (y0 >> 11) * pitch * 4;
-        auto line = screen->pixels(1).data() + (dy - vscan_start) * hscan_len;
+        auto line = screen->pixels(1).data() + (dy - vscan_start) * canvasPitch;
         u32 x0 = vi.io.xsubpixel + vi.io.xscale * (dx0 - vi.io.hstart);
         for(i32 dx = dx0; dx < dx1; dx++) {
           u32 data = rdram.ram.read<Word>(address + (x0 >> 10) * 4, RBusDevice::VI_DMA);
@@ -231,6 +242,7 @@ auto VI::power(bool reset) -> void {
   io = {};
   refreshed = false;
   clockFraction = 0;
+  elapsedVideoClocks = 0;
 
   #if defined(VULKAN)
   gpuOutputValid = false;

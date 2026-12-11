@@ -82,8 +82,10 @@ auto Program::load(string location) -> bool {
 
   if(!emulator->load(location)) {
     emulator.reset();
-    inputSettings.refreshTargets();
-    if(inputSettings.visible()) inputSettings.systemChange();
+    if(settingsWindow.initialized) {
+      inputSettings.refreshTargets();
+      if(inputSettings.visible()) inputSettings.systemChange();
+    }
     if(settings.video.adaptiveSizing && !ruby::video.fullScreen() && !presentation.fullScreen()) {
       presentation.resizeWindow();
     }
@@ -154,8 +156,12 @@ auto Program::load(string location) -> bool {
   settings.recent.game[0] = {emulator->name, ";", location};
   presentation.loadEmulators();
 
-  inputSettings.refreshTargets(true);
-  if(inputSettings.visible()) inputSettings.systemChange();
+  // The settings window attaches its native controls lazily. Populating the
+  // input menu before then can leave its model out of sync with the native menu.
+  if(settingsWindow.initialized) {
+    inputSettings.refreshTargets(true);
+    if(inputSettings.visible()) inputSettings.systemChange();
+  }
 
   configuration = emulator->root->attribute("configuration");
 
@@ -178,12 +184,17 @@ auto Program::unload() -> void {
   settings.save();
   clearUndoStates();
   showMessage({"Unloaded ", Location::prefix(emulator->game->location)});
+  #if defined(ARES_ENABLE_RECORDING)
+  stopRecording();
+  #endif
   emulator->unload();
   screens.clear();
   streams.clear();
   emulator.reset();
-  inputSettings.refreshTargets();
-  if(inputSettings.visible()) inputSettings.systemChange();
+  if(settingsWindow.initialized) {
+    inputSettings.refreshTargets();
+    if(inputSettings.visible()) inputSettings.systemChange();
+  }
   rewindReset();
   presentation.unloadEmulator();
   if(toolsWindowConstructed) {

@@ -209,6 +209,9 @@ auto Emulator::load(const string& location) -> bool {
   applyPeripheralConfiguration();
 
   latch = {};
+  #if defined(ARES_ENABLE_RECORDING)
+  if(program.recordNextGame) program.startRecording(true);
+  #endif
   root->power();
   return true;
 }

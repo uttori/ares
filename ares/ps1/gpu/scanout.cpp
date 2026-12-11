@@ -42,7 +42,7 @@ auto GPU::Scanout::queue() -> void {
   self.screen->setAspect(16.0 * activeHeight, 3.0 * activeWidth);
   self.screen->setSize(viewWidth, viewHeight);
   self.screen->setViewport(viewX1 - activeX1, (viewY1 - activeY1) * LineScale, viewWidth, viewHeight);
-  self.screen->frame();
+  self.screen->frame(scheduler.frameTiming());
   scheduler.exit(Event::Frame);
 }
 

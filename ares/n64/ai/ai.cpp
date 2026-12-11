@@ -64,8 +64,11 @@ auto AI::sample() -> void {
   }
 }
 
-auto AI::updateDecay() -> void {
-  dac.decayFactor = exp(-1.0 / (dac.frequency * 0.003));
+auto AI::updateFrequency() -> void {
+  // Scheduling rounds the DAC period to whole clocks. Using the nominal rate here would accumulate A/V drift.
+  auto frequency = double(system.frequency()) / dac.period;
+  if(stream->frequency() != frequency) stream->setFrequency(frequency);
+  dac.decayFactor = exp(-1.0 / (frequency * 0.003));
 }
 
 auto AI::power(bool reset) -> void {
@@ -76,7 +79,7 @@ auto AI::power(bool reset) -> void {
   dac.frequency = 44100;
   dac.precision = 16;
   dac.period = system.frequency() / dac.frequency;
-  updateDecay();
+  updateFrequency();
 }
 
 }

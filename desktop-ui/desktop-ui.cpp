@@ -1,4 +1,8 @@
 #include "desktop-ui.hpp"
+#include <cstdlib>
+#if defined(ARES_ENABLE_RECORDING)
+#include "recording/movie.hpp"
+#endif
 
 namespace ruby {
   Video video;
@@ -80,6 +84,27 @@ auto nall::main(Arguments arguments) -> void {
     program.startPseudoFullScreen = true;
   }
 
+  #if defined(ARES_ENABLE_RECORDING)
+  program.recordNextGame = arguments.take("--record-next-game");
+  if(arguments.find("--record-format")) {
+    if(!arguments.take("--record-format", program.recordFormatOverride)) {
+      print("--record-format requires ffv1 or mp4\n");
+      std::exit(EXIT_FAILURE);
+    }
+    try {
+      auto& mode = program.recordFormatOverride;
+      recording::selectFormat({mode.data(), mode.size()});
+    } catch(const std::exception& error) {
+      print(error.what(), "\n");
+      std::exit(EXIT_FAILURE);
+    }
+  }
+  #else
+  if(arguments.find("--record-format") || arguments.find("--record-next-game")) {
+    print("Video recording is unavailable in this build\n");
+    std::exit(EXIT_FAILURE);
+  }
+  #endif
   if(arguments.take("--kiosk")) {
     program.kiosk = true;
     program.noFilePrompt = true;
@@ -160,6 +185,10 @@ auto nall::main(Arguments arguments) -> void {
 #if defined(PLATFORM_WINDOWS)
     print("  --terminal            Create new terminal window\n");
 #endif
+    #if defined(ARES_ENABLE_RECORDING)
+    print("  --record-next-game    Arm video recording before power-on\n");
+    print("  --record-format name  Override the recording format for this launch (ffv1 or mp4, when available)\n");
+    #endif
     print("  --fullscreen          Start in full screen mode\n");
     print("  --pseudofullscreen    Start in psuedo full screen mode\n");
     print("  --kiosk               Start in minimal UI mode (implies --no-file-prompt)\n");
