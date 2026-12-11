@@ -101,6 +101,7 @@ auto System::unload() -> void {
 }
 
 auto System::power(bool reset) -> void {
+  if(reset && video.screen) video.screen->captureDiscontinuity();
   for(auto& setting : node->find<Node::Setting::Setting>()) setting->setLatch();
 
   random.entropy(Random::Entropy::Low);

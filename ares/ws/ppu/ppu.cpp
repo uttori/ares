@@ -4,6 +4,7 @@
 namespace ares::WonderSwan {
 
 PPU ppu;
+static constexpr u32 PPUClockRate = 3'072'000;
 #include "debugger.cpp"
 #include "io.cpp"
 #include "memory.cpp"
@@ -221,8 +222,8 @@ auto PPU::main() -> void {
 
 auto PPU::frame() -> void {
   screen->setViewport(0, 0, screen->width(), screen->height());
-  screen->refreshRateHint(3'072'000, 256, io.vcounter);
-  screen->frame();
+  screen->refreshRateHint(PPUClockRate, 256, io.vcounter);
+  screen->frame({elapsedClocks, PPUClockRate, 256 * u32(io.vcounter)});
   io.vcounter = 0;
   io.field = !io.field;
   scheduler.exit(Event::Frame);
@@ -230,12 +231,14 @@ auto PPU::frame() -> void {
 
 auto PPU::step(u32 clocks) -> void {
   io.hcounter += clocks;
+  elapsedClocks += clocks;
   Thread::step(clocks);
   Thread::synchronize(cpu);
 }
 
 auto PPU::power() -> void {
-  Thread::create(3'072'000, std::bind_front(&PPU::main, this));
+  Thread::create(PPUClockRate, std::bind_front(&PPU::main, this));
+  elapsedClocks = 0;
   screen->power();
 
   bus.map(this, 0x0000, 0x0017);

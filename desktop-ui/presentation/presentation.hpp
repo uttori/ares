@@ -55,6 +55,9 @@ struct Presentation : Window {
       MenuSeparator audioSettingsSeparator{&settingsMenu};
       MenuItem videoSettingsAction{&settingsMenu};
       MenuItem audioSettingsAction{&settingsMenu};
+      #if defined(ARES_ENABLE_RECORDING)
+      MenuItem recordingSettingsAction{&settingsMenu};
+      #endif
       MenuItem inputSettingsAction{&settingsMenu};
       MenuItem hotkeySettingsAction{&settingsMenu};
       MenuItem emulatorSettingsAction{&settingsMenu};
@@ -70,6 +73,10 @@ struct Presentation : Window {
       MenuItem undoSaveStateMenu{&toolsMenu};
       MenuItem undoLoadStateMenu{&toolsMenu};
       MenuItem captureScreenshot{&toolsMenu};
+      #if defined(ARES_ENABLE_RECORDING)
+      MenuCheckItem recordNextGame;  // The Load menu is rebuilt after each game change.
+      MenuItem recordVideo{&toolsMenu};
+      #endif
       MenuSeparator toolsMenuSeparatorA{&toolsMenu};
       MenuCheckItem pauseEmulation{&toolsMenu};
       MenuItem frameAdvance{&toolsMenu};

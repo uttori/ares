@@ -34,6 +34,15 @@ struct Program : ares::Platform {
   auto showMessage(const string&) -> void;
   auto error(const string&) -> void;
 
+  #if defined(ARES_ENABLE_RECORDING)
+  string recordFormatOverride;  // A CLI selection for this launch only.
+  atomic<bool> recordNextGame = false;
+  atomic<bool> movieActive = false;
+  auto startRecording(bool fromBoot) -> void;
+  auto stopRecording() -> void;
+  auto toggleRecording() -> void;
+  #endif
+
   //utility.cpp
   auto pause(bool) -> void;
   auto mute() -> void;

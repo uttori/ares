@@ -20,8 +20,5 @@ auto AI::serialize(serializer& s) -> void {
   s(dac.right);
   s(dac.decayFactor);
 
-  if(s.reading() && stream->frequency() != dac.frequency) {
-    stream->setFrequency(dac.frequency);
-    updateDecay();
-  }
+  if(s.reading()) updateFrequency();
 }

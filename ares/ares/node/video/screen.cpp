@@ -89,6 +89,7 @@ auto Screen::refreshRateHint(double pixelFrequency, int dotsPerLine, int linesPe
 
 auto Screen::refreshRateHint(double refreshRate) -> void {
   lock_guard<recursive_mutex> lock(_mutex);
+  _refreshRate = refreshRate;
   platform->refreshRateHint(refreshRate);
 }
 
@@ -228,22 +229,49 @@ auto Screen::colors(u32 colors, std::function<n64 (n32)> color) -> void {
   _phosphorHistoryValid = false;
 }
 
-auto Screen::frame() -> void {
+auto Screen::setFrameCapture(FrameCapture capture) -> void {
+  lock_guard<recursive_mutex> lock(_mutex);
+  _frameCapture = capture;
+}
+
+auto Screen::captureDiscontinuity() -> void {
+  lock_guard<recursive_mutex> lock(_mutex);
+  if(_frameCapture.discontinuity) _frameCapture.discontinuity();
+}
+
+auto Screen::frame(FrameTiming timing) -> void {
   if(runAhead()) return;
   while(_frame) spinloop();
 
   lock_guard<recursive_mutex> lock(_mutex);
   _inputA.swap(_inputB);
-  if constexpr(!ares::Video::Threaded) {
-    refresh();
-    _frame = false;
+  if(_frameCapture.receive) {
+    // A committed frame without an emulated timestamp cannot be recorded at a guessed rate.
+    if(!timing.ticksPerSecond) _frameCapture.receive(nullptr, 0, 0, 0, timing);
+    else if(!timing.nominalFrameTicks && _refreshRate > 1.0) {
+      timing.nominalFrameTicks = timing.ticksPerSecond / _refreshRate + 0.5;
+    }
+  }
+  // Borrow the rendered viewport on the emulation thread so it stays paired
+  // with this timestamp and cannot be replaced by a later presentation.
+  if(!ares::Video::Threaded || (timing.ticksPerSecond && _frameCapture.receive)) {
+    refresh(timing);
   } else {
     _frame = true;
     _frameCondition.notify_one();
   }
 }
 
+auto Screen::repeatCaptureFrame(FrameTiming timing) -> void {
+  lock_guard<recursive_mutex> lock(_mutex);
+  if(!runAhead() && _frameCapture.receive) _frameCapture.receive(nullptr, 0, 0, 0, timing);
+}
+
 auto Screen::refresh() -> void {
+  refresh({});
+}
+
+auto Screen::refresh(FrameTiming timing) -> void {
   lock_guard<recursive_mutex> lock(_mutex);
   if(runAhead()) return;
 
@@ -439,7 +467,12 @@ auto Screen::refresh() -> void {
     swap(viewWidth, viewHeight);
   }
 
-  platform->video(std::static_pointer_cast<Core::Video::Screen>(shared_from_this()), output + viewX + viewY * width, width * sizeof(u32), viewWidth, viewHeight);
+  auto viewport = output + viewX + viewY * width;
+  u32 pitchBytes = width * sizeof(u32);
+  if(timing.ticksPerSecond && _frameCapture.receive) {
+    _frameCapture.receive(viewport, pitchBytes, viewWidth, viewHeight, timing);
+  }
+  platform->video(std::static_pointer_cast<Core::Video::Screen>(shared_from_this()), viewport, pitchBytes, viewWidth, viewHeight);
   memory::fill<u32>(_inputB.get(), width * height, _fillColor);
 }
 

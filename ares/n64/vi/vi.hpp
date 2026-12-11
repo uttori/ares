@@ -18,6 +18,7 @@ struct VI : Thread, Memory::RCP<VI> {
   auto load(Node::Object) -> void;
   auto unload() -> void;
   auto step(u32 clocks) -> void;
+  auto captureTiming() const -> Core::Video::Screen::FrameTiming;
 
   auto main() -> void;
   auto refresh() -> void;
@@ -71,6 +72,7 @@ struct VI : Thread, Memory::RCP<VI> {
   u32 inactiveCounter;
 
 //unserialized:
+  u64 elapsedVideoClocks = 0;  // VI quarter-line clock ticks since power, including inactive time.
   bool refreshed;
 
   #if defined(VULKAN)

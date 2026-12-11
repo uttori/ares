@@ -158,7 +158,7 @@ auto VDP::main() -> void {
     if(Mode::GameGear()) {
       screen->setViewport(61, 51, 160, 144);
     }
-    screen->frame();
+    screen->frame(scheduler.frameTiming());
     scheduler.exit(Event::Frame);
   }
 

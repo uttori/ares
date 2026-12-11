@@ -44,7 +44,7 @@ auto VDP::frame() -> void {
   if(latch.interlace == 0) screen->setProgressive(1);
   if(latch.interlace == 1) screen->setInterlace(field());
   screen->setViewport(0, 0, screen->width(), screen->height());
-  screen->frame();
+  screen->frame(scheduler.frameTiming());
   scheduler.exit(Event::Frame);
 }
 

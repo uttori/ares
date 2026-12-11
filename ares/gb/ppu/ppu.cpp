@@ -3,6 +3,8 @@
 namespace ares::GameBoy {
 
 PPU ppu;
+static constexpr u32 DotFrequency = 4 * 1024 * 1024;
+static constexpr u32 FrameDots = 456 * 154;
 #include "timing.cpp"
 #include "io.cpp"
 #include "dmg.cpp"
@@ -27,7 +29,7 @@ auto PPU::load(Node::Object parent) -> void {
     screen->setSize(160, 144);
     screen->setScale(1.0, 1.0);
     screen->setAspect(1.0, 1.0);
-    screen->refreshRateHint(4 * 1024 * 1024, 456, 154);
+    screen->refreshRateHint(DotFrequency, 456, 154);
 
     if(Model::GameBoy()) {
       colorEmulationDMG = screen->append<Node::Setting::String>("Color Emulation", "Game Boy", [&](auto value) {
@@ -83,8 +85,8 @@ auto PPU::unload() -> void {
 
 auto PPU::main() -> void {
   if(!status.displayEnable || cpu.r.stop) {
-    step(456 * 154);
-    if(screen) screen->frame();
+    step(FrameDots);
+    if(screen) screen->frame({elapsedDots, DotFrequency, FrameDots});
     scheduler.exit(Event::Frame);
     return;
   }
@@ -132,7 +134,7 @@ auto PPU::main() -> void {
 
   if(status.ly == 144) {
     cpu.raise(CPU::Interrupt::VerticalBlank);
-    if(screen) screen->frame();
+    if(screen) screen->frame({elapsedDots, DotFrequency, FrameDots});
     scheduler.exit(Event::Frame);
 
     latch.displayEnable = 0;
@@ -196,6 +198,8 @@ auto PPU::step(u32 clocks) -> void {
     }
 
     status.lx++;
+    // Count executed dots before yielding because an LCDC write can restart this coroutine mid-line.
+    elapsedDots++;
     Thread::step(1);
     Thread::synchronize(cpu);
   }
@@ -214,7 +218,8 @@ auto PPU::hflip(n16 tiledata) const -> n16 {
 }
 
 auto PPU::power() -> void {
-  Thread::create(4 * 1024 * 1024, std::bind_front(&PPU::main, this));
+  Thread::create(DotFrequency, std::bind_front(&PPU::main, this));
+  elapsedDots = 0;
   if(screen) screen->power();
 
   if(Model::GameBoyColor()) {

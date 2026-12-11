@@ -67,7 +67,26 @@ struct Screen : Video {
   auto detach(Node::Video::Sprite) -> void;
 
   auto colors(u32 colors, std::function<n64 (n32)> color) -> void;
-  auto frame() -> void;
+  // A picture boundary on the core's emulated clock.
+  struct FrameTiming {
+    u64 tick;  // Clock ticks since power at the picture's end, or start if startsPicture is set.
+    u32 ticksPerSecond;  // Zero for ordinary presentation without capture timing.
+    u32 nominalFrameTicks;  // Steady frame period used for metadata.
+    bool startsPicture = false;
+  };
+
+  // Runs on the emulation thread. Pixels are borrowed, pitch is in bytes, and null repeats the last picture.
+  struct FrameCapture {
+    void (*receive)(const u32* pixels, u32 pitch, u32 width, u32 height, FrameTiming);
+    void (*discontinuity)();
+  };
+  auto setFrameCapture(FrameCapture capture) -> void;
+  // Finalize the take before a reset or state restore replaces the frame clock.
+  auto captureDiscontinuity() -> void;
+  auto frame() -> void { frame({}); }
+  auto frame(FrameTiming timing) -> void;
+  // Start another interval for the last presented picture without refreshing the display.
+  auto repeatCaptureFrame(FrameTiming timing) -> void;
   auto refresh() -> void;
   auto lookupPalette(u32 index) -> u32;
   auto overrideLineDraw(u32 y, const u32* source) -> void;
@@ -77,6 +96,7 @@ struct Screen : Video {
   auto unserialize(Markup::Node node) -> void override;
 
 private:
+  auto refresh(FrameTiming timing) -> void;
   auto refreshPalette() -> void;
 
 protected:
@@ -118,6 +138,8 @@ protected:
   condition_variable _frameCondition;
   atomic<bool> _kill = false;
   atomic<bool> _frame = false;
+  FrameCapture _frameCapture{};
+  double _refreshRate = 0.0;  // Hz, used only for recording container metadata.
   std::function<void ()> _refresh;
   bool _progressive = false;
   bool _progressiveDouble = false;

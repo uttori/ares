@@ -107,7 +107,7 @@ auto ULA::step(uint clocks) -> void {
 }
 
 auto ULA::frame() -> void {
-  screen->frame();
+  screen->frame(scheduler.frameTiming());
   scheduler.exit(Event::Frame);
 }
 

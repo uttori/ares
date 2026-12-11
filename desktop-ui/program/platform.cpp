@@ -11,6 +11,9 @@ auto Program::attach(ares::Node::Object node) -> void {
 
 auto Program::detach(ares::Node::Object node) -> void {
   if(auto screen = node->cast<ares::Node::Video::Screen>()) {
+    #if defined(ARES_ENABLE_RECORDING)
+    if(screen == movieScreen) stopRecording();
+    #endif
     screens = emulator->root->find<ares::Node::Video::Screen>();
     std::erase(screens, screen);
   }
@@ -218,6 +221,10 @@ auto Program::audio(ares::Node::Audio::Stream node) -> void {
         samples[1] += buffer[1];
       }
     }
+
+    #if defined(ARES_ENABLE_RECORDING)
+    captureMovieAudio(samples);
+    #endif
 
     //apply volume, balance, and clamping to the output frame
     f64 volume = !settings.audio.mute ? settings.audio.volume : 0.0;

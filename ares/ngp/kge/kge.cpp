@@ -62,7 +62,7 @@ auto KGE::main() -> void {
   if(io.vcounter == 152) {
     io.vblankActive = 1;
     cpu.int4.set(!io.vblankEnableIRQ);
-    screen->frame();
+    screen->frame(scheduler.frameTiming());
     scheduler.exit(Event::Frame);
   }
   if(io.vcounter == io.vlines) {
