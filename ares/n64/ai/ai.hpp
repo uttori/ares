@@ -20,7 +20,8 @@ struct AI : Thread, Memory::RCP<AI> {
   auto main() -> void;
   auto sample() -> void;
   auto power(bool reset) -> void;
-  auto updateDecay() -> void;
+  // Match audio resampling to the DAC's actual period in emulated system clocks.
+  auto updateFrequency() -> void;
 
   //io.cpp
   auto readWord(u32 address, Thread& thread) -> u32;

@@ -1,7 +1,9 @@
 struct HiddenRAM {
+  // Borrowed from the Vulkan renderer. Software scanout does not use hidden bits.
   u8* data = nullptr;
 
   auto nibble(u32 address) -> u32 {
+    if(!data) return 0;
     u8* h = &data[address >> 1];
     return (h[0] & 3) << 2 | (h[1] & 3);
   }
@@ -14,6 +16,7 @@ struct HiddenRAM {
 
   template<u32 Size>
   auto update(u32 address, u64 value) -> void {
+    if(!data) return;
     u8* h = &data[address >> 1];
     if constexpr(Size == Byte) {
       if(address & 1) writeBit(address, value & 1);
@@ -35,6 +38,7 @@ struct HiddenRAM {
 
   template<u32 Size>
   auto ebusScatter(u32 address, u64 value) -> void {
+    if(!data) return;
     if constexpr(Size == Byte) {
       writeBit(address, (address & 3) == 3 ? value & 1 : 0);
     }
@@ -77,6 +81,7 @@ struct HiddenRAM {
 
   template<u32 Size>
   auto updateBurst(u32 address, const u32* value) -> void {
+    if(!data) return;
     updateWords4(address, value);
     if constexpr(Size == ICache) updateWords4(address + 16, value + 4);
   }

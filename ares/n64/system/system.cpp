@@ -429,6 +429,7 @@ auto System::save() -> void {
 }
 
 auto System::power(bool reset) -> void {
+  if(reset && vi.screen) vi.screen->captureDiscontinuity();
   for(auto& setting : node->find<Node::Setting::Setting>()) setting->setLatch();
 
   if(!reset) {

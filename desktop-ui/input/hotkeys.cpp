@@ -105,7 +105,7 @@ auto InputManager::createHotkeys() -> void {
     program.requestFrameAdvance = true;
   }));
 
-  #if defined(ARES_ENABLE_FFV1)
+  #if defined(ARES_ENABLE_RECORDING)
   hotkeys.push_back(InputHotkey("Record Video").onPress([&] { program.toggleRecording(); }));
   #endif
 

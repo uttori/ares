@@ -1,4 +1,6 @@
 auto Video::clock(s16 x, n7 pixel, n1 hblank, n1 vblank) -> void {
+  // Count actual TIA clocks because VSYNC can end mid-line and RSYNC can shorten a line.
+  elapsedColorClocks++;
   auto outputY = y();
   if(x < 0 || x >= 160 || outputY <= 0 || outputY >= displayHeight()) return;
   if(hblank || vblank) pixel = 0;
@@ -49,11 +51,13 @@ auto Video::accept() -> void {
   lineCounter = 0;
   linesSinceReturn = 0;
   screen->refreshRateHint(system.frequency(), 228, frameLines);
-  screen->frame();
+  u32 nominalFrameClocks = 228 * (Region::NTSC() ? 262 : 312);
+  screen->frame({elapsedColorClocks, u32(system.frequency()), nominalFrameClocks});
   frame();
 }
 
 auto Video::fallback() -> void {
+  // Yield to the frontend during missing sync while keeping the current picture interval open.
   linesSinceReturn = 0;
   frame();
 }

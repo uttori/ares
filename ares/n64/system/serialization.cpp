@@ -31,6 +31,8 @@ auto System::unserialize(serializer& s) -> bool {
   if(signature != SerializerSignature) return false;
   if(string{version} != SerializerVersion) return false;
 
+  if(vi.screen) vi.screen->captureDiscontinuity();
+
   if(synchronize) power(/* reset = */ false);
   serialize(s, synchronize);
   return true;

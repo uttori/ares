@@ -140,7 +140,7 @@ auto Program::audioFrequencyUpdate() -> void {
     settings.audio.frequency = ruby::audio.frequency();
   }
   ruby::audio.setFrequency(settings.audio.frequency);
-  #if defined(ARES_ENABLE_FFV1)
+  #if defined(ARES_ENABLE_RECORDING)
   // A track has one sample clock. A driver may negotiate a different rate from the request.
   if(movie && movie->sampleRate() != ruby::audio.frequency()) stopRecording();
   #endif

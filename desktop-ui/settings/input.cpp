@@ -44,7 +44,7 @@ auto InputSettings::construct() -> void {
   });
   refreshDigitalToAnalog();
 
-  refreshTargets();
+  refreshTargets(true);
   systemList.onChange([&] { if(!updatingTargets) systemChange(); });
   portList.onChange([&] { portChange(); });
   deviceList.onChange([&] { deviceChange(); });

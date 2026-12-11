@@ -2,6 +2,22 @@ inline auto Scheduler::reset() -> void {
   _threads.clear();
 }
 
+// Retain sub-tick rebase offsets so rounding never accumulates on the media clock.
+// At 2^24 ticks per second the clock resolves individual video dots and matches
+// the scheduler's fractional-second representation with an integer shift.
+static constexpr u32 VideoClockRate = 1u << 24;
+static constexpr u64 VideoClockUnit = 1ull << 39;
+
+inline auto Scheduler::frameTiming() const -> Core::Video::Screen::FrameTiming {
+  for(auto* thread : _threads) {
+    if(!thread->active()) continue;
+    auto clock = thread->_clock - thread->_uniqueID;
+    auto carry = (_elapsedRemainder + clock % VideoClockUnit) / VideoClockUnit;
+    return {_elapsedTicks + clock / VideoClockUnit + carry, VideoClockRate, 0};
+  }
+  return {};
+}
+
 inline auto Scheduler::threads() const -> u32 {
   return _threads.size();
 }
@@ -55,6 +71,7 @@ inline auto Scheduler::remove(Thread& thread) -> void {
 //power cycle and soft reset events: assigns the primary thread and resets all thread clocks.
 inline auto Scheduler::power(Thread& thread) -> void {
   _primary = _resume = thread.handle();
+  _elapsedTicks = _elapsedRemainder = 0;
   for(auto& thread : _threads) {
     thread->_clock = thread->_uniqueID;
   }
@@ -101,6 +118,9 @@ inline auto Scheduler::enter(Mode mode) -> Event {
 inline auto Scheduler::exit(Event event) -> void {
   //subtract the minimum time from all threads to prevent clock overflow.
   auto reduce = minimum();
+  _elapsedRemainder += reduce % VideoClockUnit;
+  _elapsedTicks += reduce / VideoClockUnit + _elapsedRemainder / VideoClockUnit;
+  _elapsedRemainder %= VideoClockUnit;
   for(auto& thread : _threads) {
     thread->_clock -= reduce;
   }

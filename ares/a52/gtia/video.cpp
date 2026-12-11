@@ -13,7 +13,7 @@ auto GTIA::frame() -> void {
       NominalViewportWidth, NominalViewportHeight
     );
   }
-  screen->frame();
+  screen->frame(scheduler.frameTiming());
 }
 
 auto GTIA::outputSample(

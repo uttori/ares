@@ -36,6 +36,8 @@ struct Video {
   u32 lineCounter;
   u32 linesSinceReturn;
   u8 pulseLines;
+  // Completed TIA color clocks since power-on, independent of scheduler returns and save states.
+  u64 elapsedColorClocks = 0;
 };
 
 extern Video video;

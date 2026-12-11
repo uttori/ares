@@ -4,6 +4,8 @@ struct PPU : Thread {
   Node::Setting::String colorEmulationDMG;
   Node::Setting::Boolean colorEmulationCGB;
   Node::Setting::Boolean interframeBlending;
+  // Capture timeline for the current power session, independent of the rebased scheduler.
+  u64 elapsedDots = 0;
   Memory::Writable<n8 > vram;  //GB = 8KB, GBC = 16KB
   Memory::Writable<n8 > oam;
   Memory::Writable<n2 > bgp;

@@ -36,6 +36,7 @@ auto Video::power() -> void {
   lineCounter = 0;
   linesSinceReturn = 0;
   pulseLines = 0;
+  elapsedColorClocks = 0;
 }
 
 auto Video::setPhosphor(bool enabled) -> void {

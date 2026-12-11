@@ -25,7 +25,7 @@ auto Program::updateMessage() -> void {
     presentation.statusRight.setText("Unloaded");
   }
 
-  #if defined(ARES_ENABLE_FFV1)
+  #if defined(ARES_ENABLE_RECORDING)
   bool active = movieActive.load();
   if(active) presentation.statusRight.setText("Recording");
   else if(recordNextGame) presentation.statusRight.setText("Recording armed");

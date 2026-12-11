@@ -30,7 +30,7 @@ auto Program::paletteUpdate() -> void {
 auto Program::runAheadUpdate() -> void {
   Program::Guard guard;
   runAhead = settings.general.runAhead;
-  #if defined(ARES_ENABLE_FFV1)
+  #if defined(ARES_ENABLE_RECORDING)
   if(movieActive) runAhead = false;  // A movie contains only committed frames and audio.
   #endif
   if(!emulator) return;

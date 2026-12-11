@@ -1,5 +1,9 @@
 auto Program::rewindSetMode(Rewind::Mode mode) -> void {
   Program::Guard guard;
+  #if defined(ARES_ENABLE_RECORDING)
+  // Finalize as soon as rewind is requested, even before a state is restored.
+  if(mode == Rewind::Mode::Rewinding) stopRecording();
+  #endif
   rewind.mode = mode;
   rewind.counter = 0;
 }

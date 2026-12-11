@@ -117,7 +117,7 @@ template<bool supergrafx> auto VDP::main() -> void {
       screen->setSize(1128-(48+24)-24, 263-(21+12)-12);
       screen->setViewport(48+24, 21+12, screen->width(), screen->height());
     }
-    screen->frame();
+  screen->frame(scheduler.frameTiming());
 
     scheduler.exit(Event::Frame);
   }

@@ -14,6 +14,30 @@ struct Settings : Markup::Node {
 
   string filePath;
 
+  #if defined(ARES_ENABLE_RECORDING)
+  struct Recording {
+    string format = "Auto";
+    // Keep persisted overrides verbatim so capture can name an invalid value rather than silently using Auto.
+    struct MP4 {
+      string videoKbps = "Auto";
+      string audioKbps = "Auto";
+      string audioHz = "Auto";
+      string profile = "Auto";
+      string keyframeFrames = "Auto";
+      string frameReordering = "Auto";
+      string fastStart = "Auto";
+      #if defined(ARES_MP4_FFMPEG)
+      string crf = "Auto";
+      string preset = "Auto";
+      #endif
+      #if defined(ARES_MP4_MEDIA_FOUNDATION)
+      string quality = "Auto";
+      string qualityVsSpeed = "Auto";
+      #endif
+    } mp4;
+  } recording;
+  #endif
+
   struct Video {
     string driver;
     string monitor;
@@ -529,6 +553,47 @@ struct HomePanel : VerticalLayout {
   Canvas canvas{this, Size{~0, ~0}};
 };
 
+#if defined(ARES_ENABLE_RECORDING)
+struct RecordingSettings : VerticalLayout {
+  auto construct() -> void;
+  auto refresh() -> void;
+
+  HorizontalLayout formatRow{this, Size{~0, 0}};
+  Label formatLabel{&formatRow, Size{165_sx, 0}};
+  ComboButton format{&formatRow, Size{~0, 0}};
+  #if defined(ARES_ENABLE_MP4)
+  VerticalLayout mp4{this, Size{~0, 0}};
+  Label encoder{&mp4, Size{~0, 0}};
+  HorizontalLayout videoRow{&mp4, Size{~0, 0}}, audioRow{&mp4, Size{~0, 0}};
+  Label videoLabel{&videoRow, Size{165_sx, 0}}, audioLabel{&audioRow, Size{165_sx, 0}};
+  LineEdit videoKbps{&videoRow, Size{~0, 0}};
+  ComboButton audioKbps{&audioRow, Size{~0, 0}};
+  CheckLabel showAdvanced{&mp4, Size{~0, 0}};
+  VerticalLayout advanced{&mp4, Size{~0, 0}};
+  HorizontalLayout rateRow{&advanced, Size{~0, 0}}, profileRow{&advanced, Size{~0, 0}};
+  HorizontalLayout keyframeRow{&advanced, Size{~0, 0}}, reorderRow{&advanced, Size{~0, 0}};
+  HorizontalLayout fastStartRow{&advanced, Size{~0, 0}};
+  Label rateLabel{&rateRow, Size{165_sx, 0}}, profileLabel{&profileRow, Size{165_sx, 0}};
+  Label keyframeLabel{&keyframeRow, Size{165_sx, 0}}, reorderLabel{&reorderRow, Size{165_sx, 0}};
+  Label fastStartLabel{&fastStartRow, Size{165_sx, 0}};
+  ComboButton rate{&rateRow, Size{~0, 0}}, profile{&profileRow, Size{~0, 0}};
+  LineEdit keyframeFrames{&keyframeRow, Size{~0, 0}};
+  ComboButton reorder{&reorderRow, Size{~0, 0}}, fastStart{&fastStartRow, Size{~0, 0}};
+  #if defined(ARES_MP4_FFMPEG)
+  HorizontalLayout crfRow{&advanced, Size{~0, 0}}, presetRow{&advanced, Size{~0, 0}};
+  Label crfLabel{&crfRow, Size{165_sx, 0}}, presetLabel{&presetRow, Size{165_sx, 0}};
+  LineEdit crf{&crfRow, Size{~0, 0}};
+  ComboButton preset{&presetRow, Size{~0, 0}};
+  #endif
+  #if defined(ARES_MP4_MEDIA_FOUNDATION)
+  HorizontalLayout qualityRow{&advanced, Size{~0, 0}}, effortRow{&advanced, Size{~0, 0}};
+  Label qualityLabel{&qualityRow, Size{165_sx, 0}}, effortLabel{&effortRow, Size{165_sx, 0}};
+  LineEdit quality{&qualityRow, Size{~0, 0}}, qualityVsSpeed{&effortRow, Size{~0, 0}};
+  #endif
+  #endif
+};
+#endif
+
 struct SettingsWindow : Window {
   auto show(const string& panel) -> void;
   auto eventChange() -> void;
@@ -538,6 +603,9 @@ struct SettingsWindow : Window {
     VerticalLayout panelContainer{&layout, Size{~0, ~0}};
       VideoSettings videoSettings;
       AudioSettings audioSettings;
+      #if defined(ARES_ENABLE_RECORDING)
+      RecordingSettings recordingSettings;
+      #endif
       InputSettings inputSettings;
       HotkeySettings hotkeySettings;
       EmulatorSettings emulatorSettings;

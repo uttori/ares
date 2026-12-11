@@ -26,6 +26,8 @@ struct PPU : Thread, IO {
   } icon;
 
   bool accurate;
+  // Completed PPU clocks since power-on, before scheduler rebasing.
+  u64 elapsedClocks = 0;
 
   auto hcounter() const -> u32 { return io.hcounter; }
   auto vcounter() const -> u32 { return io.vcounter; }
