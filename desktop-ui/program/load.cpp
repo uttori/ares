@@ -178,6 +178,7 @@ auto Program::unload() -> void {
   Program::Guard guard;
   if(!emulator) return;
 
+  inputManager.playback.stop();
   awaitGdbHandshake = false;
   nall::GDB::server.close();
   nall::GDB::server.reset();

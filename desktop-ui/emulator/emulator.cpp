@@ -358,6 +358,15 @@ auto Emulator::input(ares::Node::Input::Input input) -> void {
 }
 
 auto Emulator::input(ares::Node::Input::Input input, string portName, string deviceName, string inputName) -> void {
+  // A press and its release can both fall inside the host poll cache during fast forward.
+  // Invalidate it on injection so the next normal sample immediately restores live input.
+  if(inputManager.playback.pressed(portName, deviceName, inputName)) {
+    if(auto button = input->cast<ares::Node::Input::Button>()) {
+      input->lastPoll = 0;
+      return button->setValue(true);
+    }
+  }
+
   //looking up inputs is very time-consuming; skip call if input was called too recently
   //note: allow rumble to be polled at full speed to prevent missed motor events
   if(!input->cast<ares::Node::Input::Rumble>()) {

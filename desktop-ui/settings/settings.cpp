@@ -4,6 +4,7 @@
 #include "audio.cpp"
 #include "input.cpp"
 #include "hotkeys.cpp"
+#include "chords.cpp"
 #include "emulators.cpp"
 #include "options.cpp"
 #include "firmware.cpp"
@@ -23,6 +24,7 @@ VideoSettings& videoSettings = settingsWindow.videoSettings;
 AudioSettings& audioSettings = settingsWindow.audioSettings;
 InputSettings& inputSettings = settingsWindow.inputSettings;
 HotkeySettings& hotkeySettings = settingsWindow.hotkeySettings;
+ChordSettings& chordSettings = settingsWindow.chordSettings;
 EmulatorSettings& emulatorSettings = settingsWindow.emulatorSettings;
 OptionSettings& optionSettings = settingsWindow.optionSettings;
 FirmwareSettings& firmwareSettings = settingsWindow.firmwareSettings;
@@ -308,6 +310,24 @@ auto Settings::process(bool load) -> void {
   }
 
   #undef bind
+
+  if(load) {
+    inputManager.playback.stop();
+    inputManager.chords.clear();
+    for(auto node : find("Chords/Chord")) {
+      auto& chord = inputManager.chords.emplace_back();
+      chord.load(node);
+      chord.trigger.bind(0, node["Mapping"].text());
+    }
+  } else {
+    // Rebuild the list so removed chords cannot reappear after a settings import.
+    if(auto previous = operator[]("Chords")) remove(previous);
+    for(auto& chord : inputManager.chords) {
+      auto node = chord.save();
+      node("Mapping").setValue(chord.trigger.assignments[0]);
+      operator()("Chords").append(node);
+    }
+  }
 }
 
 //
@@ -319,6 +339,7 @@ auto SettingsWindow::initialize() -> void {
     //cancel any pending input assignment requests, if any
     inputSettings.setVisible(false);
     hotkeySettings.setVisible(false);
+    chordSettings.setVisible(false);
   });
 
   panelContainer.setPadding(5_sx, 5_sy);
@@ -330,6 +351,7 @@ auto SettingsWindow::initialize() -> void {
   #endif
   panelList.append(ListViewItem().setText("Input").setIcon(Icon::Device::Joypad));
   panelList.append(ListViewItem().setText("Hotkeys").setIcon(Icon::Device::Keyboard));
+  panelList.append(ListViewItem().setText("Chords").setIcon(Icon::Device::Joypad));
   panelList.append(ListViewItem().setText("Emulators").setIcon(Icon::Place::Server));
   panelList.append(ListViewItem().setText("Options").setIcon(Icon::Action::Settings));
   panelList.append(ListViewItem().setText("Firmware").setIcon(Icon::Emblem::Binary));
@@ -347,6 +369,7 @@ auto SettingsWindow::initialize() -> void {
   #endif
   panelContainer.append(inputSettings, Size{~0, ~0});
   panelContainer.append(hotkeySettings, Size{~0, ~0});
+  panelContainer.append(chordSettings, Size{~0, ~0});
   panelContainer.append(emulatorSettings, Size{~0, ~0});
   panelContainer.append(optionSettings, Size{~0, ~0});
   panelContainer.append(firmwareSettings, Size{~0, ~0});
@@ -363,6 +386,7 @@ auto SettingsWindow::initialize() -> void {
   #endif
   inputSettings.construct();
   hotkeySettings.construct();
+  chordSettings.construct();
   emulatorSettings.construct();
   optionSettings.construct();
   firmwareSettings.construct();
@@ -405,6 +429,7 @@ auto SettingsWindow::eventChange() -> void {
   #endif
   inputSettings.setVisible(false);
   hotkeySettings.setVisible(false);
+  chordSettings.setVisible(false);
   emulatorSettings.setVisible(false);
   optionSettings.setVisible(false);
   firmwareSettings.setVisible(false);
@@ -423,6 +448,7 @@ auto SettingsWindow::eventChange() -> void {
     #endif
     if(item.text() == "Input"    ) found = true, inputSettings.setVisible();
     if(item.text() == "Hotkeys"  ) found = true, hotkeySettings.setVisible();
+    if(item.text() == "Chords"   ) found = true, chordSettings.setVisible();
     if(item.text() == "Emulators") found = true, emulatorSettings.setVisible();
     if(item.text() == "Options"  ) found = true, optionSettings.setVisible();
     if(item.text() == "Firmware" ) found = true, firmwareSettings.setVisible();

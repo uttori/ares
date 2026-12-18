@@ -1,0 +1,8 @@
+add_executable(input-chords input-chords.cpp)
+target_link_libraries(input-chords PRIVATE ares::nall)
+set_target_properties(input-chords PROPERTIES FOLDER tests PREFIX "")
+target_enable_subproject(input-chords "Input chord tests")
+set(CONSOLE TRUE)
+ares_configure_executable(input-chords)
+add_test(NAME input-chords COMMAND input-chords)
+set_tests_properties(input-chords PROPERTIES TIMEOUT 5)
