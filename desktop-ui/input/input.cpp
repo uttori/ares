@@ -170,6 +170,8 @@ auto InputDigital::value() -> s16 {
     auto& inputID = binding.inputID;
     auto& qualifier = binding.qualifier;
     if (device->isKeyboard() && program.keyboardCaptured) continue;
+    // An imported mapping may refer to a button missing on the current device.
+    if(groupID >= device->size() || inputID >= device->group(groupID).size()) continue;
     s16 value = device->group(groupID).input(inputID).value();
     s16 output = 0;
 
@@ -609,6 +611,7 @@ auto InputManager::bind() -> void {
     }
   }
   for(auto& mapping : hotkeys) mapping.bind();
+  for(auto& chord : chords) chord.trigger.bind();
   synchronize();
 }
 
@@ -674,6 +677,7 @@ auto InputManager::poll(bool force) -> void {
     if(settingsWindow.initialized) {
       inputSettings.refresh();
       hotkeySettings.refresh();
+      chordSettings.refresh();
     }
   }
 }
@@ -682,4 +686,5 @@ auto InputManager::eventInput(std::shared_ptr<HID::Device> device, u32 groupID, 
   lock_guard<recursive_mutex> inputLock(program.inputMutex);
   inputSettings.eventInput(device, groupID, inputID, oldValue, newValue);
   hotkeySettings.eventInput(device, groupID, inputID, oldValue, newValue);
+  chordSettings.eventInput(device, groupID, inputID, oldValue, newValue);
 }

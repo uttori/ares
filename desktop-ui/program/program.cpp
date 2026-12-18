@@ -94,6 +94,10 @@ auto Program::emulatorRunLoop(uintptr_t) -> void {
 
     rewindRun();
 
+    if(rewinding || (settings.input.defocus == "Block" && !ruby::video.fullScreen() && !presentation.focused())) {
+      inputManager.playback.stop();
+    }
+
     nall::GDB::server.updateLoop();
 
     program.requestFrameAdvance = false;
@@ -109,6 +113,8 @@ auto Program::emulatorRunLoop(uintptr_t) -> void {
       emulator->root->unserialize(state);
     }
 
+    // Run-ahead polls the same inputs twice, but commits only one frame.
+    inputManager.playback.advance();
     nall::GDB::server.updateLoop();
 
     if(settings.general.autoSaveMemory) {

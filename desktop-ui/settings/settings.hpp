@@ -311,6 +311,54 @@ struct HotkeySettings : VerticalLayout {
   Timer timer;
 };
 
+struct ChordSettings : VerticalLayout {
+  auto construct() -> void;
+  auto reload(s32 selection = -1) -> void;
+  auto refresh() -> void;
+  auto eventChange() -> void;
+  auto systemChange(string port = {}, string device = {}) -> void;
+  auto portChange(string device = {}) -> void;
+  auto deviceChange() -> void;
+  auto target() -> InputChord;
+  auto save() -> void;
+  auto eventAssign() -> void;
+  auto cancelAssignment() -> void;
+  auto eventInput(std::shared_ptr<HID::Device>, u32 groupID, u32 inputID, s16 oldValue, s16 newValue) -> void;
+  auto setVisible(bool visible = true) -> ChordSettings&;
+
+  TableView chordList{this, Size{~0, ~0}};
+  HorizontalLayout nameLayout{this, Size{~0, 0}};
+    Label nameLabel{&nameLayout, Size{0, 0}};
+    LineEdit nameEdit{&nameLayout, Size{~0, 0}};
+    Button newButton{&nameLayout, Size{80, 0}};
+    Button deleteButton{&nameLayout, Size{80, 0}};
+  HorizontalLayout targetLayout{this, Size{~0, 0}};
+    ComboButton systemList{&targetLayout, Size{~0, 0}};
+    ComboButton portList{&targetLayout, Size{~0, 0}};
+    ComboButton deviceList{&targetLayout, Size{~0, 0}};
+  HorizontalLayout sequenceLayout{this, Size{~0, 0}};
+    Label sequenceLabel{&sequenceLayout, Size{0, 0}};
+    ComboButton buttonList{&sequenceLayout, Size{~0, 0}};
+    Button appendButton{&sequenceLayout, Size{80, 0}};
+  TextEdit sequenceEdit{this, Size{~0, 80_sy}};
+  Label sequenceHint{this, Size{~0, 0}};
+  HorizontalLayout delayLayout{this, Size{~0, 0}};
+    Label delayLabel{&delayLayout, Size{0, 0}};
+    HorizontalSlider delaySlider{&delayLayout, Size{~0, 0}};
+    Label delayValue{&delayLayout, Size{80, 0}};
+  HorizontalLayout controlLayout{this, Size{~0, 0}};
+    Label assignLabel{&controlLayout, Size{~0, 0}};
+    Canvas spacer{&controlLayout, Size{1, 0}};
+    Button assignButton{&controlLayout, Size{80, 0}};
+    Button clearButton{&controlLayout, Size{80, 0}};
+    Button saveButton{&controlLayout, Size{80, 0}};
+
+  // Keep edits separate from live bindings until Save succeeds.
+  InputDigital trigger;
+  bool assigning = false;
+  Timer timer;
+};
+
 struct EmulatorSettings : VerticalLayout {
   auto construct() -> void;
   auto eventToggle(TableViewCell cell) -> void;
@@ -540,6 +588,7 @@ struct SettingsWindow : Window {
       AudioSettings audioSettings;
       InputSettings inputSettings;
       HotkeySettings hotkeySettings;
+      ChordSettings chordSettings;
       EmulatorSettings emulatorSettings;
       OptionSettings optionSettings;
       FirmwareSettings firmwareSettings;
@@ -562,6 +611,7 @@ extern VideoSettings& videoSettings;
 extern AudioSettings& audioSettings;
 extern InputSettings& inputSettings;
 extern HotkeySettings& hotkeySettings;
+extern ChordSettings& chordSettings;
 extern EmulatorSettings& emulatorSettings;
 extern OptionSettings& optionSettings;
 extern FirmwareSettings& firmwareSettings;

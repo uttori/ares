@@ -317,6 +317,9 @@ Presentation::Presentation() {
   hotkeySettingsAction.setText("Hotkeys" ELLIPSIS).setIcon(Icon::Device::Keyboard).onActivate([&] {
     settingsWindow.show("Hotkeys");
   });
+  chordSettingsAction.setText("Chords" ELLIPSIS).setIcon(Icon::Device::Joypad).onActivate([&] {
+    settingsWindow.show("Chords");
+  });
   emulatorSettingsAction.setText("Emulators" ELLIPSIS).setIcon(Icon::Place::Server).onActivate([&] {
     settingsWindow.show("Emulators");
   });
@@ -986,6 +989,7 @@ auto Presentation::refreshSystemMenu() -> void {
   MenuItem reset{&systemMenu};
   reset.setText("Reset").setIcon(Icon::Action::Refresh).onActivate([&] {
     Program::Guard guard;
+    inputManager.playback.stop();
     emulator->root->power(true);
     program.showMessage("System reset");
   });

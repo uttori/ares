@@ -1,4 +1,5 @@
 #include <nall/vector-helpers.hpp>
+#include "chord.hpp"
 
 enum : u32 { BindingLimit = 3 };
 
@@ -392,6 +393,12 @@ struct VirtualPort {
   VirtualMouse mouse;
 };
 
+struct InputChord : ChordSequence {
+  auto buttons() const -> std::vector<string>;
+  InputDigital trigger;
+  bool down = false;
+};
+
 struct InputManager {
   auto create() -> void;
   auto bind() -> void;
@@ -408,6 +415,8 @@ struct InputManager {
 
   std::vector<std::shared_ptr<HID::Device>> devices;
   std::vector<InputHotkey> hotkeys;
+  std::vector<InputChord> chords;
+  ChordPlayback playback;
 
   u64 pollFrequency = 5;
   u64 lastPoll = 0;

@@ -20,6 +20,7 @@ auto ImportExportSettings::construct() -> void {
       audioSettings.construct();
       inputSettings.construct();
       hotkeySettings.construct();
+      chordSettings.reload();
       emulatorSettings.construct();
       optionSettings.construct();
       firmwareSettings.construct();

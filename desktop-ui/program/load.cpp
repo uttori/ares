@@ -172,6 +172,7 @@ auto Program::unload() -> void {
   Program::Guard guard;
   if(!emulator) return;
 
+  inputManager.playback.stop();
   nall::GDB::server.close();
   nall::GDB::server.reset();
 

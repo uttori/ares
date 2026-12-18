@@ -34,6 +34,7 @@ auto Program::stateLoad(u32 slot) -> bool {
   if(!memory.empty()) {
     serializer state{memory.data(), (u32)memory.size()};
     if(emulator->root->unserialize(state)) {
+      inputManager.playback.stop();
       showMessage({"Loaded state from slot ", slot});
       return true;
     }
@@ -67,6 +68,7 @@ auto Program::undoStateLoad() -> bool {
   if(!memory.empty()) {
     serializer state{memory.data(), (u32)memory.size()};
     if(emulator->root->unserialize(state)) {
+      inputManager.playback.stop();
       showMessage({"Loaded state from undo load file ", undoLocation});
       file::remove(undoLocation);
       return true;

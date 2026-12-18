@@ -57,6 +57,7 @@ struct Presentation : Window {
       MenuItem audioSettingsAction{&settingsMenu};
       MenuItem inputSettingsAction{&settingsMenu};
       MenuItem hotkeySettingsAction{&settingsMenu};
+      MenuItem chordSettingsAction{&settingsMenu};
       MenuItem emulatorSettingsAction{&settingsMenu};
       MenuItem optionSettingsAction{&settingsMenu};
       MenuItem firmwareSettingsAction{&settingsMenu};

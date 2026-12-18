@@ -146,6 +146,7 @@ auto InputManager::createHotkeys() -> void {
   hotkeys.push_back(InputHotkey("Reset System").onPress([&] {
     Program::Guard guard;
     if(!emulator) return;
+    inputManager.playback.stop();
     emulator->root->power(true);
   }));
 
@@ -187,15 +188,43 @@ auto InputManager::createHotkeys() -> void {
   }));
 }
 
-auto InputManager::pollHotkeys() -> void {
-  if(Application::modal()) return;
-  if(
-    program.settingsWindowConstructed && settingsWindow.focused() ||
-    program.toolsWindowConstructed && toolsWindow.focused()
-  ) return;
-  if(settings.input.defocus != "Allow") {
-    if (!presentation.focused() && !ruby::video.fullScreen()) return;
+auto InputChord::buttons() const -> std::vector<string> {
+  std::vector<string> buttons;
+  for(auto& inputPort : Emulator::enumeratePorts(system)) {
+    if(inputPort.name != port) continue;
+    for(auto& inputDevice : inputPort.devices) {
+      if(inputDevice.name != device) continue;
+      for(auto& input : inputDevice.inputs) {
+        if(input.type == InputNode::Type::Digital) buttons.push_back(input.name);
+      }
+    }
   }
+  return buttons;
+}
+
+auto InputManager::pollHotkeys() -> void {
+  bool blocked = Application::modal()
+    || (program.settingsWindowConstructed && settingsWindow.focused())
+    || (program.toolsWindowConstructed && toolsWindow.focused())
+    || (settings.input.defocus != "Allow" && !presentation.focused() && !ruby::video.fullScreen());
+
+  for(auto& chord : chords) {
+    // Consume edges even in the editor so holding the assigned key cannot start playback on return.
+    bool pressed = chord.trigger.pressed();
+    bool start = pressed && !chord.down;
+    chord.down = pressed;
+    if(!start || blocked || !emulator || emulator->name != chord.system) continue;
+
+    // Parse long sequences on the UI thread before interrupting emulation for the handoff.
+    ChordPlayback next;
+    if(auto error = next.start(chord, chord.buttons())) {
+      program.showMessage(error);
+      continue;
+    }
+    Program::Guard guard;
+    playback = std::move(next);
+  }
+  if(blocked) return;
 
   for(auto& hotkey : hotkeys) {
     auto state = hotkey.value();
