@@ -115,7 +115,10 @@ inline auto CPU::Channel::transfer(n24 addressA, n2 index, bool hdma) -> void {
   cpu.r.mar = addressA;
   if(direction == 0) {
     auto data = readA(addressA, phase);
+    // writeB re-arms bus capture, so keep the source identity across the paired transfer.
+    u8 chip = smp.upload ? smp.upload->decompressed : 0;
     writeB(addressB, data, valid, phase);
+    if(chip && valid && smp.upload) captureAsset(AssetEvent::Destination, chip, 0x2100 | addressB, data, id);
     if(valid) cpu.debugger.dma(id, addressA, addressB, data);
   } else {
     auto data = readB(addressB, valid, phase);

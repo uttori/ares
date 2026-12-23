@@ -71,14 +71,12 @@ auto SDD1::dmaWrite(n24 address, n8 data) -> void {
   return cpu.writeDMA(address, data);
 }
 
-auto SDD1::mmcRead(n24 address) -> n8 {
-  switch(address.bit(20,21)) {
-  case 0: return rom.read((n4)r4804 << 20 | (n20)address);  //c0-cf:0000-ffff
-  case 1: return rom.read((n4)r4805 << 20 | (n20)address);  //d0-df:0000-ffff
-  case 2: return rom.read((n4)r4806 << 20 | (n20)address);  //e0-ef:0000-ffff
-  case 3: return rom.read((n4)r4807 << 20 | (n20)address);  //f0-ff:0000-ffff
-  }
-  unreachable;
+auto SDD1::mmcRead(n24 address, bool compressed) -> n8 {
+  const n8 banks[] = {r4804, r4805, r4806, r4807};
+  u32 offset = (n4)banks[address.bit(20,21)] << 20 | (n20)address;
+  n8 data = rom.read(offset);
+  if(compressed && smp.upload) captureAsset(AssetEvent::Input, 1, offset, data, address);
+  return data;
 }
 
 //map address=00-3f,80-bf:8000-ffff
@@ -101,12 +99,17 @@ auto SDD1::mcuRead(n24 address, n8 data) -> n8 {
         if(address == dma[n].address) {
           if(!dmaReady) {
             //prepare streaming decompression
+            if(smp.upload) {
+              u32 map = u32(r4804) | u32(r4805) << 8 | u32(r4806) << 16 | u32(r4807) << 24;
+              captureAsset(AssetEvent::Sdd1Begin, address, n, dma[n].size ? u32(dma[n].size) : 65536, map);
+            }
             decompressor.init(address);
             dmaReady = true;
           }
 
           //fetch a decompressed byte; once finished, disable channel and invalidate buffer
           data = decompressor.read();
+          if(smp.upload) smp.upload->decompressed = 1;
           if(--dma[n].size == 0) {
             dmaReady = false;
             r4801.bit(n) = 0;

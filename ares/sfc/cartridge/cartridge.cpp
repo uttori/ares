@@ -1,6 +1,7 @@
 #include <sfc/sfc.hpp>
 #include "bt-gamecart.hpp"
 #include <nall/file-map.hpp>
+#include <nall/hash/sha256.hpp>
 #include <optional>
 
 namespace ares::SuperFamicom {

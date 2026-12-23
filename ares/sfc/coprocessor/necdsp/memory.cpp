@@ -1,5 +1,8 @@
 auto NECDSP::read(n24 address, n8) -> n8 {
   cpu.synchronize(*this);
+  if(tracePorts) {
+    portObserved = true; statusPort = address.bit(0); portStatus = u32(regs.sr) >> 8;
+  }
   if(address.bit(0)) {
     return uPD96050::readSR();
   } else {
@@ -9,6 +12,9 @@ auto NECDSP::read(n24 address, n8) -> n8 {
 
 auto NECDSP::write(n24 address, n8 data) -> void {
   cpu.synchronize(*this);
+  if(tracePorts) {
+    portObserved = true; statusPort = address.bit(0); portStatus = u32(regs.sr) >> 8;
+  }
   if(address.bit(0)) {
     return uPD96050::writeSR(data);
   } else {

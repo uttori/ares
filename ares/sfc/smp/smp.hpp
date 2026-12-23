@@ -40,6 +40,11 @@ struct SMP : SPC700, Thread {
     std::array<u32, 2> hostReads{}, hostAccumulator{UINT32_MAX, UINT32_MAX};
     u32 hostFetches = 0, hostWrites = 0;
     u8 hostOpcode = 0;
+    // These latches exist only during this recording; pre-capture pipeline state has unknown provenance.
+    u8 decompressed = 0;
+    u32 dirSource = UINT32_MAX, pointerEntry = UINT32_MAX, pointerSource = UINT32_MAX;
+    bool directorySeen = false, pointerSeen = false;
+    std::array<bool, 8> keyedVoices{};
   };
   std::unique_ptr<UploadTrace> upload;
   u64 captureEpoch = 0;

@@ -2,6 +2,10 @@ auto DSP::brrDecode(Voice& v) -> void {
   //brr._byte = apuram[v.brrAddress + v.brrOffset] cached from previous clock cycle
   s32 nybbles = brr._byte << 8 | apuram[n16(v.brrAddress + v.brrOffset + 1)];
 
+  // Use the bytes consumed across both DSP clocks. Rereading ARAM could see a later CPU or echo write.
+  if(smp.upload && smp.upload->keyedVoices[v.index >> 4])
+    captureAsset(AssetEvent::BrrPair, v.index >> 4, v.brrAddress, v.brrOffset, (u32)brr._header << 16 | nybbles);
+
   const s32 filter = brr._header.bit(2,3);
   const s32 scale  = brr._header.bit(4,7);
 

@@ -34,6 +34,7 @@ auto ARMDSP::get(u32 mode, n32 address) -> n32 {
 
   if(address == 0x4000'0010) {
     if(bridge.cputoarm.ready) {
+      if(tracePorts) captureArmMailbox(pipeline.execute.address, address, bridge.cputoarm.data, bridge.status(), false);
       bridge.cputoarm.ready = false;
       return bridge.cputoarm.data;
     }
@@ -77,6 +78,7 @@ auto ARMDSP::set(u32 mode, n32 address, n32 word) -> void {
   word    &= 0x0000'00ff;
 
   if(address == 0x4000'0000) {
+    if(tracePorts) captureArmMailbox(pipeline.execute.address, address, word, bridge.status(), true);
     bridge.armtocpu.ready = true;
     bridge.armtocpu.data = word;
   }

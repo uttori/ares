@@ -7,6 +7,10 @@
 struct ARMDSP : ARM7TDMI, Thread {
   Node::Object node;
   n32 Frequency;
+  // Recorder observations live outside save states and never drive the mailbox.
+  string firmwareHash;
+  bool tracePorts = false, portObserved = false;
+  u8 portStatus = 0;
 
   struct Debugger {
     //debugger.cpp

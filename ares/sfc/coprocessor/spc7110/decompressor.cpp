@@ -8,7 +8,7 @@ struct Decompressor {
   Decompressor(SPC7110& spc7110) : spc7110(spc7110) {}
 
   auto read() -> n8 {
-    return spc7110.dataromRead(offset++);
+    return spc7110.dataromRead(offset++, true);
   }
 
   //inverse morton code transform: unpack big-endian packed pixels
